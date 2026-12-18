@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <rect width="192" height="192" rx="40" fill="#0f172a"/>
+  <circle cx="96" cy="84" r="36" fill="#38bdf8" opacity="0.25"/>
+  <path d="M52 108h88a18 18 0 0 0 0-36 26 26 0 0 0-50-6 20 20 0 0 0-38 14 14 14 0 0 0 0 28z" fill="#e2e8f0"/>
+  <text x="96" y="154" text-anchor="middle" font-family="system-ui,sans-serif" font-size="24" font-weight="700" fill="#38bdf8">SardiGo</text>
+</svg>
