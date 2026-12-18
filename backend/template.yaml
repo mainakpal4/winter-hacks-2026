@@ -5,8 +5,8 @@ Description: SardiGo (KohraCommute) - Winter Commute Risk Score Backend (Phase 1
 Parameters:
   BedrockModelId:
     Type: String
-    Default: anthropic.claude-3-5-haiku-20241022-v1:0
-    Description: Amazon Bedrock model ID for generating commute briefings
+    Default: us.amazon.nova-2-lite-v1:0
+    Description: Amazon Bedrock model ID for briefings and outfit analysis
 
 Globals:
   Function:
@@ -82,6 +82,55 @@ Resources:
           Properties:
             ApiId: !Ref SardiGoHttpApi
             Path: /brief
+            Method: POST
+
+  OutfitMediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders:
+              - "*"
+            AllowedMethods:
+              - GET
+              - PUT
+              - POST
+            AllowedOrigins:
+              - "*"
+      LifecycleConfiguration:
+        Rules:
+          - Id: AutoDeleteAfter1Day
+            Status: Enabled
+            ExpirationInDays: 1
+
+  OutfitCheckFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: .
+      Handler: outfit_handler.lambda_handler
+      Timeout: 30
+      Description: Evaluates winter commute outfit warmth and wind protection
+      Environment:
+        Variables:
+          MEDIA_BUCKET_NAME: !Ref OutfitMediaBucket
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: !Sub "arn:aws:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}"
+            - Effect: Allow
+              Action:
+                - s3:GetObject
+                - s3:PutObject
+                - s3:DeleteObject
+              Resource: !Sub "${OutfitMediaBucket.Arn}/*"
+      Events:
+        PostOutfitCheck:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SardiGoHttpApi
+            Path: /outfit-check
             Method: POST
 
 Outputs:
