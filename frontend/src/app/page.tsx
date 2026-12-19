@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import OutfitCheckCard from "@/components/OutfitCheckCard";
 import { buildDemoBrief, buildDemoRisk } from "@/lib/demoData";
+import { UI_TEXT } from "@/lib/i18n";
 import type { BriefResponse, CommuteMode, Language, RiskResponse } from "@/types/sardigo";
 
 const RouteMap = dynamic(() => import("@/components/RouteMap"), {
@@ -116,16 +117,31 @@ export default function HomePage() {
       setLoading(true);
       setErrorMsg(null);
       try {
-        const parseCoord = (txt: string): [number, number] | null => {
+        const parseCoordOrGeocode = async (txt: string): Promise<[number, number] | null> => {
           const parts = txt.split(",").map((s) => Number(s.trim()));
           if (parts.length === 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
             return [parts[0], parts[1]];
           }
+          if (!txt.trim()) return null;
+          try {
+            const q = encodeURIComponent(`${txt.trim()}, India`);
+            const geoRes = await fetch(
+              `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`
+            );
+            const geoData = await geoRes.json();
+            if (Array.isArray(geoData) && geoData[0]) {
+              return [Number(geoData[0].lat), Number(geoData[0].lon)];
+            }
+          } catch {
+            // fallback handled below
+          }
           return null;
         };
 
-        const origin = parseCoord(originText);
-        const destination = parseCoord(destText);
+        const [origin, destination] = await Promise.all([
+          parseCoordOrGeocode(originText),
+          parseCoordOrGeocode(destText),
+        ]);
         const departureTime = new Date(Date.now() + targetOffset * 60000).toISOString();
 
         const res = await fetch(`${API_URL}/risk`, {
@@ -187,23 +203,46 @@ export default function HomePage() {
     `SardiGo Winter Commute (${risk.route_name}, ${risk.mode}): ${risk.verdict} — Risk ${risk.overall_score}/100 (${risk.band}). ${brief.summary}`
   );
 
+  const t = UI_TEXT[lang];
+
   return (
     <main className="mx-auto max-w-md px-4 py-5 pb-12 space-y-4">
-      {/* Header */}
-      <header className="flex items-center justify-between">
+      {/* Header + Global Language Switcher */}
+      <header className="flex items-center justify-between gap-2">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-sky-400">SardiGo</h1>
-          <p className="text-xs text-slate-400">Winter Morning Commute Risk</p>
+          <p className="text-xs text-slate-400">{t.tagline}</p>
         </div>
-        <button
-          type="button"
-          onClick={handleDemoToggle}
-          className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 px-3 py-1.5 text-xs font-medium text-sky-300 transition"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          Demo: {demoRoute === "salt-lake-esplanade" ? "Salt Lake" : "Noida–CP"}
-        </button>
+        <div className="flex items-center gap-1.5">
+          <div className="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
+            {(["en", "hi", "bn"] as const).map((l) => (
+              <button
+                key={l}
+                type="button"
+                onClick={() => handleLangChange(l)}
+                className={`px-2 py-1 text-[11px] font-semibold rounded-md uppercase transition ${
+                  lang === l ? "bg-sky-500 text-slate-950" : "text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={handleDemoToggle}
+            className="inline-flex items-center gap-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-sky-300 transition"
+          >
+            <Sparkles className="h-3 w-3" />
+            {demoRoute === "salt-lake-esplanade" ? "Salt Lake" : "Noida–CP"}
+          </button>
+        </div>
       </header>
+
+      {/* Clear Value Prop Banner */}
+      <p className="text-xs text-sky-200/90 bg-sky-500/10 border border-sky-500/20 rounded-xl px-3 py-2">
+        {t.heroDesc}
+      </p>
 
       {/* Route Inputs */}
       <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-2.5">
@@ -401,11 +440,12 @@ export default function HomePage() {
           onClick={() => setShowFormula((v) => !v)}
           className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-slate-300 hover:bg-slate-800/50"
         >
-          <span>Why this score? (Formula &amp; Breakdown)</span>
+          <span>{t.whyScore}</span>
           {showFormula ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
         </button>
         {showFormula && (
           <div className="px-4 pb-4 pt-1 space-y-2 text-xs text-slate-300 border-t border-slate-800">
+            <p className="text-[11px] text-slate-400">{t.formulaNote}</p>
             <p className="font-mono text-[11px] text-sky-300 bg-slate-950 p-2 rounded-lg">
               Score = 0.30×Cold + 0.35×Fog + 0.20×AQI + 0.15×Darkness
             </p>

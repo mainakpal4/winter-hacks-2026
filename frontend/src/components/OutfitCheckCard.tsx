@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { Camera, Mic, Plus, Shirt, Sparkles, Video, X } from "lucide-react";
 import { evaluateOutfitLocal } from "@/lib/demoData";
+import { UI_TEXT } from "@/lib/i18n";
 import type { CommuteMode, Language, OutfitCheckResponse } from "@/types/sardigo";
 
 interface OutfitCheckCardProps {
@@ -195,7 +196,7 @@ export default function OutfitCheckCard({
       (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
 
     if (!SpeechRec) {
-      setTranscript((t) => t || "I am wearing a cotton hoodie and windbreaker");
+      setTranscript((t) => (t ? `${t}, windbreaker` : "cotton hoodie and windbreaker"));
       return;
     }
 
@@ -212,11 +213,26 @@ export default function OutfitCheckCard({
     setListening(true);
     rec.onresult = (ev) => {
       const spoken = ev.results[0]?.[0]?.transcript || "";
-      setTranscript(spoken);
+      const combined = transcript ? `${transcript}, ${spoken}` : spoken;
+      setTranscript(combined);
+
+      const lower = spoken.toLowerCase();
+      const extra: string[] = [];
+      if (lower.includes("sweater") || lower.includes("woolen")) extra.push("sweater");
+      if (lower.includes("hoodie")) extra.push("cotton_hoodie");
+      if (lower.includes("windbreaker") || lower.includes("windcheater")) extra.push("windbreaker");
+      if (lower.includes("puffer")) extra.push("puffer_jacket");
+      if (lower.includes("jacket")) extra.push("denim_jacket");
+      if (lower.includes("thermal")) extra.push("thermal_inner");
+      if (lower.includes("glove")) extra.push("gloves");
+      if (lower.includes("scarf") || lower.includes("muffler")) extra.push("muffler_scarf");
+
+      const mergedGarments = Array.from(new Set([...garments, ...extra]));
+      setGarments(mergedGarments);
       runOutfitCheck({
         input_type: "voice",
-        transcript: spoken,
-        confirmed_garments: garments,
+        transcript: combined,
+        confirmed_garments: mergedGarments,
         confirmed_chips: chips,
       });
     };
@@ -267,13 +283,14 @@ export default function OutfitCheckCard({
   };
 
   const badge = VERDICT_BADGE[result.verdict];
+  const t = UI_TEXT[language];
 
   return (
     <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3.5">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Shirt className="h-4 w-4 text-sky-400" />
-          <h3 className="text-sm font-semibold text-slate-100">Check My Outfit</h3>
+          <h3 className="text-sm font-semibold text-slate-100">{t.outfitTitle}</h3>
         </div>
         <button
           type="button"
@@ -281,7 +298,7 @@ export default function OutfitCheckCard({
           className="inline-flex items-center gap-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 text-[11px] font-medium text-sky-300"
         >
           <Sparkles className="h-3 w-3" />
-          Load Demo Outfit
+          {t.loadDemoOutfit}
         </button>
       </div>
 
@@ -289,9 +306,9 @@ export default function OutfitCheckCard({
       <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-950 p-1 border border-slate-800">
         {(
           [
-            { id: "video", label: "3-5s Video", Icon: Video },
-            { id: "photos", label: "2-Photo", Icon: Camera },
-            { id: "voice", label: "Voice Note", Icon: Mic },
+            { id: "video", label: t.videoTab, Icon: Video },
+            { id: "photos", label: t.photoTab, Icon: Camera },
+            { id: "voice", label: t.voiceTab, Icon: Mic },
           ] as const
         ).map(({ id, label, Icon }) => (
           <button
