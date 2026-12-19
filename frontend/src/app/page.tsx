@@ -13,6 +13,7 @@ import {
   Share2,
   Sparkles,
 } from "lucide-react";
+import OutfitCheckCard from "@/components/OutfitCheckCard";
 import { buildDemoBrief, buildDemoRisk } from "@/lib/demoData";
 import type { BriefResponse, CommuteMode, Language, RiskResponse } from "@/types/sardigo";
 
@@ -330,6 +331,16 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* Check My Outfit */}
+      <OutfitCheckCard
+        apiUrl={API_URL}
+        isDemoMode={isDemoMode}
+        apparentTempC={risk.factor_breakdown.effective_temp_c}
+        mode={mode}
+        departureTime={risk.departure_time}
+        language={lang}
+      />
 
       {/* Leaflet Map */}
       <RouteMap segments={risk.segments} />

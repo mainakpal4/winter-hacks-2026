@@ -1,4 +1,11 @@
-import type { BriefResponse, CommuteMode, Language, RiskResponse } from "@/types/sardigo";
+import type {
+  BriefResponse,
+  CommuteMode,
+  Language,
+  OutfitCheckResponse,
+  OutfitVerdict,
+  RiskResponse,
+} from "@/types/sardigo";
 
 const SALT_LAKE_COORDS: [number, number][] = [
   [22.5726, 88.4339],
@@ -146,6 +153,89 @@ export function buildDemoBrief(risk: RiskResponse, lang: Language): BriefRespons
     summary: `Your ${risk.mode} commute on ${risk.route_name} has a risk score of ${risk.overall_score}/100 (${risk.band}). Current conditions show ${temp}°C, ${vis} m visibility, and US AQI ${aqi}. For a smoother ride, consider departing around ${bestTime}.`,
     action_chips: ["Wear windproof layers", "Use low-beam fog lights", `Leave at ${bestTime}`],
     disclaimer: "Informational commute guidance only — not medical advice.",
+    used_fallback: true,
+  };
+}
+
+
+const GARMENT_POINTS: Record<string, { pts: number; wind: number }> = {
+  tshirt: { pts: 5, wind: 1 },
+  cotton_hoodie: { pts: 15, wind: 1 },
+  sweater: { pts: 22, wind: 1 },
+  denim_jacket: { pts: 20, wind: 2 },
+  windbreaker: { pts: 18, wind: 3 },
+  puffer_jacket: { pts: 45, wind: 3 },
+  shawl: { pts: 18, wind: 1 },
+  thermal_inner: { pts: 20, wind: 1 },
+  fleece_mid: { pts: 25, wind: 1 },
+  gloves: { pts: 10, wind: 3 },
+  muffler_scarf: { pts: 10, wind: 2 },
+  helmet: { pts: 8, wind: 3 },
+};
+
+export function evaluateOutfitLocal(
+  detectedGarments: string[],
+  confirmedChips: string[],
+  apparentTempC: number,
+  mode: CommuteMode,
+  lang: Language
+): OutfitCheckResponse {
+  const all = Array.from(new Set([...detectedGarments, ...confirmedChips]));
+  let warmth = 0;
+  let bestWind = 1;
+  for (const item of all) {
+    const spec = GARMENT_POINTS[item.trim().toLowerCase()];
+    if (spec) {
+      warmth += spec.pts;
+      bestWind = Math.max(bestWind, spec.wind);
+    }
+  }
+  const base = Math.max(10, Math.round((24 - apparentTempC) * 3.5));
+  const reqScore = mode === "bike" ? base + 10 : mode === "bus" ? base + 3 : base;
+  const reqWind = mode === "bike" ? 3 : mode === "bus" ? 2 : 1;
+
+  const missing: string[] = [];
+  if (bestWind < reqWind && apparentTempC < 18) missing.push("wind_block");
+  if (apparentTempC <= 12 && !all.includes("muffler_scarf")) missing.push("neck");
+
+  let verdict: OutfitVerdict = "perfect";
+  if (warmth < reqScore) verdict = "insufficient";
+  else if (warmth > reqScore + 20) verdict = "extra";
+
+  const rec =
+    lang === "hi"
+      ? verdict === "insufficient"
+        ? `${apparentTempC}°C के लिए पहनावा कम है। विंडब्रेकर या थर्मल इनर जोड़ें।`
+        : verdict === "extra"
+          ? `${apparentTempC}°C के लिए पहनावा थोड़ा भारी है।`
+          : `${apparentTempC}°C के लिए पहनावा बिल्कुल सही है।`
+      : lang === "bn"
+        ? verdict === "insufficient"
+          ? `${apparentTempC}°C-এর জন্য পোশাক যথেষ্ট নয়। উইন্ডব্রেকার বা থার্মাল ইনার পরুন।`
+          : verdict === "extra"
+            ? `${apparentTempC}°C-এর জন্য পোশাক একটু বেশি গরম।`
+            : `${apparentTempC}°C-এর জন্য আপনার পোশাক একদম ঠিক আছে।`
+        : verdict === "insufficient"
+          ? `Under-layered for ${apparentTempC}°C. Add a windbreaker or thermal inner.`
+          : verdict === "extra"
+            ? `Warmer than needed for ${apparentTempC}°C; you can drop one heavy layer.`
+            : `Well-balanced for ${apparentTempC}°C. Have a safe commute!`;
+
+  return {
+    verdict,
+    missing_protection: missing,
+    warmth_score: warmth,
+    required_score: reqScore,
+    detected_garments: detectedGarments,
+    exposed_zones: [],
+    windproof_estimate: bestWind === 3 ? "high" : bestWind === 2 ? "medium" : "low",
+    recommendation: rec,
+    disclaimer:
+      lang === "hi"
+        ? "यह केवल यात्रा संबंधी जानकारी है — चिकित्सीय सलाह नहीं है।"
+        : lang === "bn"
+          ? "এটি শুধুমাত্র যাতায়াত সংক্রান্ত তথ্য — চিকিৎসা পরামর্শ নয়।"
+          : "Informational commute guidance only — not medical advice.",
     used_fallback: true,
   };
 }

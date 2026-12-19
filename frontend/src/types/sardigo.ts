@@ -55,3 +55,18 @@ export interface BriefResponse {
   disclaimer: string;
   used_fallback?: boolean;
 }
+
+export type OutfitVerdict = "insufficient" | "perfect" | "extra";
+
+export interface OutfitCheckResponse {
+  verdict: OutfitVerdict;
+  missing_protection: string[];
+  warmth_score: number;
+  required_score: number;
+  detected_garments: string[];
+  exposed_zones: string[];
+  windproof_estimate: string;
+  recommendation: string;
+  disclaimer: string;
+  used_fallback?: boolean;
+}

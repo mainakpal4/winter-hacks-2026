@@ -1,0 +1,456 @@
+"use client";
+
+import { useCallback, useState } from "react";
+import { Camera, Mic, Plus, Shirt, Sparkles, Video, X } from "lucide-react";
+import { evaluateOutfitLocal } from "@/lib/demoData";
+import type { CommuteMode, Language, OutfitCheckResponse } from "@/types/sardigo";
+
+interface OutfitCheckCardProps {
+  apiUrl: string;
+  isDemoMode: boolean;
+  apparentTempC: number;
+  mode: CommuteMode;
+  departureTime: string;
+  language: Language;
+}
+
+type InputTab = "video" | "photos" | "voice";
+
+const HIDDEN_LAYER_CHIPS = [
+  { id: "thermal_inner", label: "+ Thermal inner" },
+  { id: "fleece_mid", label: "+ Sweater/fleece" },
+  { id: "windbreaker", label: "+ Windbreaker" },
+  { id: "gloves", label: "+ Gloves" },
+  { id: "muffler_scarf", label: "+ Helmet/muffler" },
+] as const;
+
+const VERDICT_BADGE: Record<OutfitCheckResponse["verdict"], { label: string; cls: string }> = {
+  insufficient: {
+    label: "Insufficient (Under-dressed)",
+    cls: "bg-rose-500/20 border-rose-500/50 text-rose-200",
+  },
+  perfect: {
+    label: "Perfect",
+    cls: "bg-emerald-500/20 border-emerald-500/50 text-emerald-200",
+  },
+  extra: {
+    label: "Extra (Over-dressed)",
+    cls: "bg-amber-500/20 border-amber-500/50 text-amber-200",
+  },
+};
+
+async function compressImageToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const maxDim = 640;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        URL.revokeObjectURL(url);
+        reject(new Error("Canvas unavailable"));
+        return;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+      URL.revokeObjectURL(url);
+      resolve(dataUrl.split(",")[1] || "");
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Image load failed"));
+    };
+    img.src = url;
+  });
+}
+
+async function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = typeof reader.result === "string" ? reader.result : "";
+      resolve(res.split(",")[1] || "");
+    };
+    reader.onerror = () => reject(new Error("File read failed"));
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function OutfitCheckCard({
+  apiUrl,
+  isDemoMode,
+  apparentTempC,
+  mode,
+  departureTime,
+  language,
+}: OutfitCheckCardProps) {
+  const [tab, setTab] = useState<InputTab>("video");
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
+  const [videoWarning, setVideoWarning] = useState<string | null>(null);
+  const [transcript, setTranscript] = useState<string>("");
+  const [listening, setListening] = useState<boolean>(false);
+  const [garments, setGarments] = useState<string[]>(["cotton_hoodie"]);
+  const [chips, setChips] = useState<string[]>([]);
+  const [newGarment, setNewGarment] = useState<string>("");
+  const [loading, setLoading] = useState<boolean>(false);
+  const [result, setResult] = useState<OutfitCheckResponse>(() =>
+    evaluateOutfitLocal(["cotton_hoodie"], [], apparentTempC, mode, language)
+  );
+
+  const runOutfitCheck = useCallback(
+    async (payload: {
+      input_type: "video" | "photos" | "voice" | "chips_only";
+      media_base64?: string[];
+      transcript?: string;
+      confirmed_garments: string[];
+      confirmed_chips: string[];
+    }) => {
+      if (!apiUrl || isDemoMode) {
+        setResult(
+          evaluateOutfitLocal(
+            payload.confirmed_garments,
+            payload.confirmed_chips,
+            apparentTempC,
+            mode,
+            language
+          )
+        );
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch(`${apiUrl}/outfit-check`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode,
+            apparent_temp_c: apparentTempC,
+            departure_time: departureTime,
+            language,
+            ...payload,
+          }),
+        });
+        if (!res.ok) throw new Error("Outfit API error");
+        const data: OutfitCheckResponse = await res.json();
+        setResult(data);
+        if (data.detected_garments.length > 0) {
+          setGarments(data.detected_garments);
+        }
+      } catch {
+        setResult(
+          evaluateOutfitLocal(
+            payload.confirmed_garments,
+            payload.confirmed_chips,
+            apparentTempC,
+            mode,
+            language
+          )
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [apiUrl, apparentTempC, departureTime, isDemoMode, language, mode]
+  );
+
+  const handleVideoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) {
+      setVideoWarning("Video is over 20 MB — trim to 3–5s for faster upload.");
+    } else {
+      setVideoWarning(null);
+    }
+    setVideoPreviewUrl(URL.createObjectURL(file));
+    const b64 = await fileToBase64(file);
+    await runOutfitCheck({
+      input_type: "video",
+      media_base64: [b64],
+      confirmed_garments: garments,
+      confirmed_chips: chips,
+    });
+  };
+
+  const handlePhotosChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []).slice(0, 2);
+    if (files.length === 0) return;
+    const compressed = await Promise.all(files.map(compressImageToBase64));
+    await runOutfitCheck({
+      input_type: "photos",
+      media_base64: compressed,
+      confirmed_garments: garments,
+      confirmed_chips: chips,
+    });
+  };
+
+  const handleVoiceMic = () => {
+    const SpeechRec =
+      (window as unknown as { SpeechRecognition?: new () => unknown; webkitSpeechRecognition?: new () => unknown })
+        .SpeechRecognition ||
+      (window as unknown as { webkitSpeechRecognition?: new () => unknown }).webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      setTranscript((t) => t || "I am wearing a cotton hoodie and windbreaker");
+      return;
+    }
+
+    const rec = new SpeechRec() as {
+      lang: string;
+      interimResults: boolean;
+      onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+      onerror: () => void;
+      onend: () => void;
+      start: () => void;
+    };
+    rec.lang = language === "hi" ? "hi-IN" : language === "bn" ? "bn-IN" : "en-IN";
+    rec.interimResults = false;
+    setListening(true);
+    rec.onresult = (ev) => {
+      const spoken = ev.results[0]?.[0]?.transcript || "";
+      setTranscript(spoken);
+      runOutfitCheck({
+        input_type: "voice",
+        transcript: spoken,
+        confirmed_garments: garments,
+        confirmed_chips: chips,
+      });
+    };
+    rec.onerror = () => setListening(false);
+    rec.onend = () => setListening(false);
+    rec.start();
+  };
+
+  const toggleChip = (chipId: string) => {
+    const next = chips.includes(chipId) ? chips.filter((c) => c !== chipId) : [...chips, chipId];
+    setChips(next);
+    runOutfitCheck({
+      input_type: "chips_only",
+      confirmed_garments: garments,
+      confirmed_chips: next,
+    });
+  };
+
+  const removeGarment = (g: string) => {
+    const next = garments.filter((item) => item !== g);
+    setGarments(next);
+    runOutfitCheck({
+      input_type: "chips_only",
+      confirmed_garments: next,
+      confirmed_chips: chips,
+    });
+  };
+
+  const addGarment = () => {
+    const cleaned = newGarment.trim().toLowerCase().replace(/\s+/g, "_");
+    if (!cleaned || garments.includes(cleaned)) return;
+    const next = [...garments, cleaned];
+    setGarments(next);
+    setNewGarment("");
+    runOutfitCheck({
+      input_type: "chips_only",
+      confirmed_garments: next,
+      confirmed_chips: chips,
+    });
+  };
+
+  const handleLoadDemoOutfit = () => {
+    const demoGarments = ["cotton_hoodie", "windbreaker"];
+    const demoChips = ["thermal_inner", "muffler_scarf"];
+    setGarments(demoGarments);
+    setChips(demoChips);
+    setResult(evaluateOutfitLocal(demoGarments, demoChips, apparentTempC, mode, language));
+  };
+
+  const badge = VERDICT_BADGE[result.verdict];
+
+  return (
+    <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3.5">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Shirt className="h-4 w-4 text-sky-400" />
+          <h3 className="text-sm font-semibold text-slate-100">Check My Outfit</h3>
+        </div>
+        <button
+          type="button"
+          onClick={handleLoadDemoOutfit}
+          className="inline-flex items-center gap-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 text-[11px] font-medium text-sky-300"
+        >
+          <Sparkles className="h-3 w-3" />
+          Load Demo Outfit
+        </button>
+      </div>
+
+      {/* 3 Input Tabs */}
+      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-950 p-1 border border-slate-800">
+        {(
+          [
+            { id: "video", label: "3-5s Video", Icon: Video },
+            { id: "photos", label: "2-Photo", Icon: Camera },
+            { id: "voice", label: "Voice Note", Icon: Mic },
+          ] as const
+        ).map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-medium transition ${
+              tab === id ? "bg-sky-500 text-slate-950" : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab Content */}
+      {tab === "video" && (
+        <div className="space-y-2">
+          <label className="block w-full cursor-pointer rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-3 text-center text-xs text-slate-300 hover:border-sky-500">
+            <input
+              type="file"
+              accept="video/*"
+              capture="user"
+              onChange={handleVideoChange}
+              className="hidden"
+            />
+            Tap to record or upload 3–5s outfit clip
+          </label>
+          {videoWarning && <p className="text-[11px] text-amber-300">{videoWarning}</p>}
+          {videoPreviewUrl && (
+            <video src={videoPreviewUrl} controls className="w-full max-h-40 rounded-xl bg-black" />
+          )}
+        </div>
+      )}
+
+      {tab === "photos" && (
+        <label className="block w-full cursor-pointer rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-3 text-center text-xs text-slate-300 hover:border-sky-500">
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            onChange={handlePhotosChange}
+            className="hidden"
+          />
+          Upload front outfit + optional collar close-up (auto-compressed)
+        </label>
+      )}
+
+      {tab === "voice" && (
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={handleVoiceMic}
+              className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ${
+                listening ? "bg-rose-500 text-white" : "bg-sky-500 text-slate-950"
+              }`}
+            >
+              <Mic className="h-3.5 w-3.5" />
+              {listening ? "Listening..." : "Tap Mic"}
+            </button>
+            <input
+              type="text"
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+              placeholder="Or type: cotton hoodie and windbreaker"
+              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() =>
+              runOutfitCheck({
+                input_type: "voice",
+                transcript,
+                confirmed_garments: garments,
+                confirmed_chips: chips,
+              })
+            }
+            className="w-full rounded-xl bg-slate-800 hover:bg-slate-700 py-1.5 text-xs font-medium text-slate-200"
+          >
+            Analyze Voice / Text
+          </button>
+        </div>
+      )}
+
+      {/* Editable Garment Tags */}
+      <div className="space-y-1.5">
+        <p className="text-[11px] font-medium text-slate-400">Detected Garments</p>
+        <div className="flex flex-wrap gap-1.5">
+          {garments.map((g) => (
+            <span
+              key={g}
+              className="inline-flex items-center gap-1 rounded-full bg-slate-800 border border-slate-700 px-2.5 py-1 text-xs text-slate-200"
+            >
+              {g.replace(/_/g, " ")}
+              <button type="button" onClick={() => removeGarment(g)} aria-label={`Remove ${g}`}>
+                <X className="h-3 w-3 text-slate-400 hover:text-rose-400" />
+              </button>
+            </span>
+          ))}
+        </div>
+        <div className="flex gap-1.5 pt-1">
+          <input
+            type="text"
+            value={newGarment}
+            onChange={(e) => setNewGarment(e.target.value)}
+            placeholder="+ Add item (e.g. sweater)"
+            className="w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+          />
+          <button
+            type="button"
+            onClick={addGarment}
+            className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 text-xs text-slate-200"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add
+          </button>
+        </div>
+      </div>
+
+      {/* 1-Tap Hidden-Layer Chips */}
+      <div className="space-y-1.5">
+        <p className="text-[11px] font-medium text-slate-400">Hidden Layers (1-tap)</p>
+        <div className="flex flex-wrap gap-1.5">
+          {HIDDEN_LAYER_CHIPS.map((c) => {
+            const active = chips.includes(c.id);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => toggleChip(c.id)}
+                className={`rounded-full px-2.5 py-1 text-xs font-medium border transition ${
+                  active
+                    ? "bg-sky-500/20 border-sky-400 text-sky-300"
+                    : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
+                }`}
+              >
+                {c.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Calibrated Verdict Display */}
+      <div className={`rounded-xl border p-3 space-y-1 ${badge.cls}`}>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wide">
+            {loading ? "Checking..." : badge.label}
+          </span>
+          <span className="text-xs font-mono">
+            Warmth {result.warmth_score} / Req {result.required_score} ({apparentTempC}°C)
+          </span>
+        </div>
+        <p className="text-xs opacity-90">{result.recommendation}</p>
+        <p className="text-[10px] opacity-70">{result.disclaimer}</p>
+      </div>
+    </section>
+  );
+}
