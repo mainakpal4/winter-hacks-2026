@@ -13,6 +13,7 @@ interface OutfitCheckCardProps {
   mode: CommuteMode;
   departureTime: string;
   language: Language;
+  onOutfitChange?: (res: OutfitCheckResponse) => void;
 }
 
 type InputTab = "video" | "photos" | "voice";
@@ -88,6 +89,7 @@ export default function OutfitCheckCard({
   mode,
   departureTime,
   language,
+  onOutfitChange,
 }: OutfitCheckCardProps) {
   const [tab, setTab] = useState<InputTab>("video");
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
@@ -111,15 +113,15 @@ export default function OutfitCheckCard({
       confirmed_chips: string[];
     }) => {
       if (!apiUrl || isDemoMode) {
-        setResult(
-          evaluateOutfitLocal(
-            payload.confirmed_garments,
-            payload.confirmed_chips,
-            apparentTempC,
-            mode,
-            language
-          )
+        const localRes = evaluateOutfitLocal(
+          payload.confirmed_garments,
+          payload.confirmed_chips,
+          apparentTempC,
+          mode,
+          language
         );
+        setResult(localRes);
+        onOutfitChange?.(localRes);
         return;
       }
 
@@ -139,24 +141,25 @@ export default function OutfitCheckCard({
         if (!res.ok) throw new Error("Outfit API error");
         const data: OutfitCheckResponse = await res.json();
         setResult(data);
+        onOutfitChange?.(data);
         if (data.detected_garments.length > 0) {
           setGarments(data.detected_garments);
         }
       } catch {
-        setResult(
-          evaluateOutfitLocal(
-            payload.confirmed_garments,
-            payload.confirmed_chips,
-            apparentTempC,
-            mode,
-            language
-          )
+        const fallbackRes = evaluateOutfitLocal(
+          payload.confirmed_garments,
+          payload.confirmed_chips,
+          apparentTempC,
+          mode,
+          language
         );
+        setResult(fallbackRes);
+        onOutfitChange?.(fallbackRes);
       } finally {
         setLoading(false);
       }
     },
-    [apiUrl, apparentTempC, departureTime, isDemoMode, language, mode]
+    [apiUrl, apparentTempC, departureTime, isDemoMode, language, mode, onOutfitChange]
   );
 
   const handleVideoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -218,14 +221,15 @@ export default function OutfitCheckCard({
 
       const lower = spoken.toLowerCase();
       const extra: string[] = [];
-      if (lower.includes("sweater") || lower.includes("woolen")) extra.push("sweater");
-      if (lower.includes("hoodie")) extra.push("cotton_hoodie");
-      if (lower.includes("windbreaker") || lower.includes("windcheater")) extra.push("windbreaker");
-      if (lower.includes("puffer")) extra.push("puffer_jacket");
-      if (lower.includes("jacket")) extra.push("denim_jacket");
-      if (lower.includes("thermal")) extra.push("thermal_inner");
-      if (lower.includes("glove")) extra.push("gloves");
-      if (lower.includes("scarf") || lower.includes("muffler")) extra.push("muffler_scarf");
+      if (lower.includes("sweater") || lower.includes("woolen") || spoken.includes("स्वेटर") || spoken.includes("সোয়েটার")) extra.push("sweater");
+      if (lower.includes("hoodie") || spoken.includes("हुडी") || spoken.includes("হুডি")) extra.push("cotton_hoodie");
+      if (lower.includes("windbreaker") || lower.includes("windcheater") || spoken.includes("विंडचीटर") || spoken.includes("উইন্ডচিটার")) extra.push("windbreaker");
+      if (lower.includes("puffer") || spoken.includes("पफर")) extra.push("puffer_jacket");
+      if (lower.includes("jacket") || spoken.includes("जैकेट") || spoken.includes("জ্যাকেট")) extra.push("denim_jacket");
+      if (lower.includes("thermal") || spoken.includes("थर्मल") || spoken.includes("থার্মাল")) extra.push("thermal_inner");
+      if (lower.includes("glove") || spoken.includes("दस्ताने") || spoken.includes("গ্লাভস")) extra.push("gloves");
+      if (lower.includes("scarf") || lower.includes("muffler") || spoken.includes("मफलर") || spoken.includes("মাফলার")) extra.push("muffler_scarf");
+      if (lower.includes("shawl") || spoken.includes("शॉल") || spoken.includes("শাল")) extra.push("shawl");
 
       const mergedGarments = Array.from(new Set([...garments, ...extra]));
       setGarments(mergedGarments);

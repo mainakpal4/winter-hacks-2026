@@ -1,4 +1,4 @@
-const SHELL_CACHE = "sardigo-shell-v1";
+const SHELL_CACHE = "sardigo-shell-v2";
 const BRIEF_CACHE = "sardigo-brief-v1";
 const LAST_BRIEF_KEY = "/__last_brief__";
 

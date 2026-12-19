@@ -16,7 +16,7 @@ import {
 import OutfitCheckCard from "@/components/OutfitCheckCard";
 import { buildDemoBrief, buildDemoRisk } from "@/lib/demoData";
 import { UI_TEXT } from "@/lib/i18n";
-import type { BriefResponse, CommuteMode, Language, RiskResponse } from "@/types/sardigo";
+import type { BriefResponse, CommuteMode, Language, OutfitCheckResponse, RiskResponse } from "@/types/sardigo";
 
 const RouteMap = dynamic(() => import("@/components/RouteMap"), {
   ssr: false,
@@ -42,8 +42,8 @@ const BADGE_STYLES: Record<RiskResponse["color"], string> = {
 };
 
 export default function HomePage() {
-  const [originText, setOriginText] = useState("22.5726, 88.4339");
-  const [destText, setDestText] = useState("22.5615, 88.3450");
+  const [originText, setOriginText] = useState("Salt Lake Sector V, Kolkata");
+  const [destText, setDestText] = useState("Esplanade, Kolkata");
   const [mode, setMode] = useState<CommuteMode>("bike");
   const [offsetMinutes, setOffsetMinutes] = useState<number>(0);
   const [lang, setLang] = useState<Language>("en");
@@ -52,6 +52,7 @@ export default function HomePage() {
   const [showFormula, setShowFormula] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [outfitSummary, setOutfitSummary] = useState<OutfitCheckResponse | null>(null);
 
   const [risk, setRisk] = useState<RiskResponse>(() =>
     buildDemoRisk("salt-lake-esplanade", "bike", 0)
@@ -177,9 +178,24 @@ export default function HomePage() {
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setOriginText(`${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`);
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
         setIsDemoMode(false);
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`
+          );
+          const data = await res.json();
+          const place =
+            data?.address?.suburb ||
+            data?.address?.city_district ||
+            data?.address?.city ||
+            data?.display_name?.split(",").slice(0, 2).join(",");
+          setOriginText(place || `${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+        } catch {
+          setOriginText(`${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+        }
       },
       () => setErrorMsg("Location permission denied.")
     );
@@ -199,8 +215,21 @@ export default function HomePage() {
     fetchBrief(risk, nextLang);
   };
 
+  const depFormatted = new Date(risk.departure_time).toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  const outfitLine = outfitSummary
+    ? `🧥 Outfit: ${outfitSummary.verdict.toUpperCase()} (${outfitSummary.warmth_score}/${outfitSummary.required_score}) — ${outfitSummary.recommendation}`
+    : "";
   const whatsappText = encodeURIComponent(
-    `SardiGo Winter Commute (${risk.route_name}, ${risk.mode}): ${risk.verdict} — Risk ${risk.overall_score}/100 (${risk.band}). ${brief.summary}`
+    `*SardiGo — Winter Commute Advisor*\n` +
+      `📍 Route: ${originText} → ${destText} (${risk.mode})\n` +
+      `🕒 Departure: ${depFormatted}\n` +
+      `🚦 Commute Risk: ${risk.verdict} (${Math.round(risk.overall_score)}/100 • ${risk.band})\n` +
+      (outfitLine ? `${outfitLine}\n` : "") +
+      `💡 ${brief.summary}\n` +
+      `_${brief.disclaimer}_`
   );
 
   const t = UI_TEXT[lang];
@@ -254,7 +283,7 @@ export default function HomePage() {
               setOriginText(e.target.value);
               setIsDemoMode(false);
             }}
-            placeholder="Origin (lat, lon)"
+            placeholder={t.originPlaceholder}
             aria-label="Origin"
             className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
           />
@@ -276,7 +305,7 @@ export default function HomePage() {
               setDestText(e.target.value);
               setIsDemoMode(false);
             }}
-            placeholder="Destination (lat, lon)"
+            placeholder={t.destPlaceholder}
             aria-label="Destination"
             className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
           />
@@ -357,6 +386,17 @@ export default function HomePage() {
         </p>
       )}
 
+      {/* Check My Outfit (Primary Focus) */}
+      <OutfitCheckCard
+        apiUrl={API_URL}
+        isDemoMode={isDemoMode}
+        apparentTempC={risk.factor_breakdown.effective_temp_c}
+        mode={mode}
+        departureTime={risk.departure_time}
+        language={lang}
+        onOutfitChange={setOutfitSummary}
+      />
+
       {/* Big Verdict Banner */}
       <section className={`rounded-2xl border p-4 ${BANNER_STYLES[risk.color]}`}>
         <div className="flex items-center justify-between">
@@ -370,16 +410,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      {/* Check My Outfit */}
-      <OutfitCheckCard
-        apiUrl={API_URL}
-        isDemoMode={isDemoMode}
-        apparentTempC={risk.factor_breakdown.effective_temp_c}
-        mode={mode}
-        departureTime={risk.departure_time}
-        language={lang}
-      />
 
       {/* Leaflet Map */}
       <RouteMap segments={risk.segments} />

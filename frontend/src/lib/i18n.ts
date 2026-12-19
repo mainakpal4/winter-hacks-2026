@@ -32,9 +32,9 @@ export const UI_TEXT: Record<
   }
 > = {
   en: {
-    tagline: "Winter Morning Commute Advisor",
-    heroDesc: "Should you leave now or wait? Live fog, cold, AQI & outfit check.",
-    originPlaceholder: "From (e.g. Salt Lake Sector V)",
+    tagline: "Winter Commute Advisor",
+    heroDesc: "Check if your outfit can handle the cold & AQI before you leave.",
+    originPlaceholder: "From (e.g. Salt Lake Sector V, Kolkata)",
     destPlaceholder: "To (e.g. Esplanade, Kolkata)",
     gps: "GPS",
     check: "Check",
@@ -61,10 +61,10 @@ export const UI_TEXT: Record<
     addBtn: "Add",
   },
   hi: {
-    tagline: "सर्दियों की सुबह यात्रा सलाहकार",
-    heroDesc: "अभी निकलें या रुकें? कोहरा, ठंड, AQI और कपड़ों की लाइव जांच।",
-    originPlaceholder: "कहाँ से (जैसे Noida Sec 18)",
-    destPlaceholder: "कहाँ तक (जैसे Connaught Place)",
+    tagline: "सर्दियों की यात्रा सलाहकार",
+    heroDesc: "निकलने से पहले जांचें कि आपके कपड़े ठंड और AQI के लिए सही हैं या नहीं।",
+    originPlaceholder: "कहाँ से (जैसे Noida Sector 18, Delhi)",
+    destPlaceholder: "कहाँ तक (जैसे Connaught Place, Delhi)",
     gps: "GPS",
     check: "जांचें",
     bike: "बाइक/स्कूटी",
@@ -90,10 +90,10 @@ export const UI_TEXT: Record<
     addBtn: "जोड़ें",
   },
   bn: {
-    tagline: "শীতের সকালের যাতায়াত পরামর্শদাতা",
-    heroDesc: "এখন বেরোবেন নাকি অপেক্ষা করবেন? কুয়াশা, ঠান্ডা, AQI ও পোশাকের লাইভ যাচাই।",
-    originPlaceholder: "কোথা থেকে (যেমন Salt Lake)",
-    destPlaceholder: "কোথায় যাবেন (যেমন Esplanade)",
+    tagline: "শীতের যাতায়াত পরামর্শদাতা",
+    heroDesc: "বেরোনোর আগে যাচাই করুন আপনার পোশাক ঠান্ডা ও AQI-এর জন্য যথেষ্ট কিনা।",
+    originPlaceholder: "কোথা থেকে (যেমন Salt Lake Sector V, Kolkata)",
+    destPlaceholder: "কোথায় যাবেন (যেমন Esplanade, Kolkata)",
     gps: "GPS",
     check: "যাচাই",
     bike: "বাইক/স্কুটি",
