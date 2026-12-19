@@ -1,0 +1,153 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: SardiGo (KohraCommute) - Winter Commute Risk Score Backend (Phase 1)
+Parameters:
+  BedrockModelId:
+    Type: String
+    Default: us.amazon.nova-2-lite-v1:0
+    Description: Amazon Bedrock model ID for briefings and outfit analysis
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 15
+    MemorySize: 256
+    Architectures:
+    - x86_64
+    Environment:
+      Variables:
+        WEATHER_CACHE_TABLE:
+          Ref: WeatherCacheTable
+        BEDROCK_MODEL_ID:
+          Ref: BedrockModelId
+Resources:
+  SardiGoHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      CorsConfiguration:
+        AllowOrigins:
+        - '*'
+        AllowMethods:
+        - POST
+        - OPTIONS
+        AllowHeaders:
+        - Content-Type
+  WeatherCacheTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+      - AttributeName: cache_key
+        AttributeType: S
+      KeySchema:
+      - AttributeName: cache_key
+        KeyType: HASH
+      TimeToLiveSpecification:
+        AttributeName: ttl
+        Enabled: true
+  RiskFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: RiskFunction
+      Handler: risk_handler.lambda_handler
+      Description: Computes per-segment Winter Commute Risk Score and best departure
+        time
+      Policies:
+      - DynamoDBCrudPolicy:
+          TableName:
+            Ref: WeatherCacheTable
+      Events:
+        PostRisk:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: SardiGoHttpApi
+            Path: /risk
+            Method: POST
+    Metadata:
+      SamResourceId: RiskFunction
+  BriefFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: BriefFunction
+      Handler: brief_handler.lambda_handler
+      Description: Generates warm, specific commute briefing in EN/HI/BN via Amazon
+        Bedrock
+      Policies:
+      - Statement:
+        - Effect: Allow
+          Action:
+          - bedrock:InvokeModel
+          Resource:
+            Fn::Sub: arn:aws:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}
+      Events:
+        PostBrief:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: SardiGoHttpApi
+            Path: /brief
+            Method: POST
+    Metadata:
+      SamResourceId: BriefFunction
+  OutfitMediaBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      CorsConfiguration:
+        CorsRules:
+        - AllowedHeaders:
+          - '*'
+          AllowedMethods:
+          - GET
+          - PUT
+          - POST
+          AllowedOrigins:
+          - '*'
+      LifecycleConfiguration:
+        Rules:
+        - Id: AutoDeleteAfter1Day
+          Status: Enabled
+          ExpirationInDays: 1
+  OutfitCheckFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: OutfitCheckFunction
+      Handler: outfit_handler.lambda_handler
+      Timeout: 30
+      Description: Evaluates winter commute outfit warmth and wind protection
+      Environment:
+        Variables:
+          MEDIA_BUCKET_NAME:
+            Ref: OutfitMediaBucket
+      Policies:
+      - Statement:
+        - Effect: Allow
+          Action:
+          - bedrock:InvokeModel
+          Resource:
+            Fn::Sub: arn:aws:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}
+        - Effect: Allow
+          Action:
+          - s3:GetObject
+          - s3:PutObject
+          - s3:DeleteObject
+          Resource:
+            Fn::Sub: ${OutfitMediaBucket.Arn}/*
+      Events:
+        PostOutfitCheck:
+          Type: HttpApi
+          Properties:
+            ApiId:
+              Ref: SardiGoHttpApi
+            Path: /outfit-check
+            Method: POST
+    Metadata:
+      SamResourceId: OutfitCheckFunction
+Outputs:
+  ApiUrl:
+    Description: HTTP API endpoint URL
+    Value:
+      Fn::Sub: https://${SardiGoHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  WeatherCacheTableName:
+    Description: DynamoDB table name for 30-min weather cache
+    Value:
+      Ref: WeatherCacheTable
