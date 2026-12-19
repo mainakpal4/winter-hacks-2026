@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import {
+  ArrowRight,
   Bike,
   Bus,
   ChevronDown,
@@ -10,8 +11,11 @@ import {
   Clock,
   Footprints,
   LocateFixed,
+  MapPin,
   Share2,
+  Shirt,
   Sparkles,
+  Thermometer,
 } from "lucide-react";
 import OutfitCheckCard from "@/components/OutfitCheckCard";
 import { buildDemoBrief, buildDemoRisk } from "@/lib/demoData";
@@ -21,7 +25,7 @@ import type { BriefResponse, CommuteMode, Language, OutfitCheckResponse, RiskRes
 const RouteMap = dynamic(() => import("@/components/RouteMap"), {
   ssr: false,
   loading: () => (
-    <div className="h-56 w-full rounded-2xl bg-slate-900 border border-slate-800 animate-pulse flex items-center justify-center text-xs text-slate-400">
+    <div className="h-56 w-full rounded-2xl bg-slate-200 animate-pulse flex items-center justify-center text-xs text-slate-500">
       Loading map...
     </div>
   ),
@@ -29,23 +33,34 @@ const RouteMap = dynamic(() => import("@/components/RouteMap"), {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "";
 
+type SlideStep = 1 | 2 | 3;
+type ComfortPref = "cold" | "balanced" | "warm";
+
+const COMFORT_OFFSET: Record<ComfortPref, number> = {
+  cold: -2,
+  balanced: 0,
+  warm: 2,
+};
+
 const BANNER_STYLES: Record<RiskResponse["color"], string> = {
-  green: "bg-emerald-500/15 border-emerald-500/50 text-emerald-200",
-  amber: "bg-amber-500/15 border-amber-500/50 text-amber-200",
-  red: "bg-rose-500/15 border-rose-500/50 text-rose-200",
+  green: "bg-emerald-50 border-emerald-300 text-emerald-950",
+  amber: "bg-amber-50 border-amber-300 text-amber-950",
+  red: "bg-rose-50 border-rose-300 text-rose-950",
 };
 
 const BADGE_STYLES: Record<RiskResponse["color"], string> = {
-  green: "bg-emerald-500 text-slate-950",
-  amber: "bg-amber-400 text-slate-950",
-  red: "bg-rose-500 text-white",
+  green: "bg-emerald-600 text-white",
+  amber: "bg-amber-500 text-slate-950",
+  red: "bg-rose-600 text-white",
 };
 
 export default function HomePage() {
+  const [step, setStep] = useState<SlideStep>(1);
   const [originText, setOriginText] = useState("Salt Lake Sector V, Kolkata");
   const [destText, setDestText] = useState("Esplanade, Kolkata");
   const [mode, setMode] = useState<CommuteMode>("bike");
   const [offsetMinutes, setOffsetMinutes] = useState<number>(0);
+  const [comfort, setComfort] = useState<ComfortPref>("balanced");
   const [lang, setLang] = useState<Language>("en");
   const [demoRoute, setDemoRoute] = useState<"salt-lake-esplanade" | "noida-cp">("salt-lake-esplanade");
   const [isDemoMode, setIsDemoMode] = useState<boolean>(true);
@@ -61,7 +76,6 @@ export default function HomePage() {
     buildDemoBrief(buildDemoRisk("salt-lake-esplanade", "bike", 0), "en")
   );
 
-  // Register PWA service worker
   useEffect(() => {
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
@@ -223,7 +237,7 @@ export default function HomePage() {
     ? `🧥 Outfit: ${outfitSummary.verdict.toUpperCase()} (${outfitSummary.warmth_score}/${outfitSummary.required_score}) — ${outfitSummary.recommendation}`
     : "";
   const whatsappText = encodeURIComponent(
-    `*SardiGo — Winter Commute Advisor*\n` +
+    `*SardiGo — Commute-Aware Outfit Intelligence*\n` +
       `📍 Route: ${originText} → ${destText} (${risk.mode})\n` +
       `🕒 Departure: ${depFormatted}\n` +
       `🚦 Commute Risk: ${risk.verdict} (${Math.round(risk.overall_score)}/100 • ${risk.band})\n` +
@@ -233,272 +247,330 @@ export default function HomePage() {
   );
 
   const t = UI_TEXT[lang];
+  const calibratedTemp = Number(
+    (risk.factor_breakdown.effective_temp_c + COMFORT_OFFSET[comfort]).toFixed(1)
+  );
 
   return (
-    <main className="mx-auto max-w-md px-4 py-5 pb-12 space-y-4">
-      {/* Header + Global Language Switcher */}
-      <header className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-sky-400">SardiGo</h1>
-          <p className="text-xs text-slate-400">{t.tagline}</p>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="inline-flex rounded-lg bg-slate-900 p-0.5 border border-slate-800">
-            {(["en", "hi", "bn"] as const).map((l) => (
+    <div className="min-h-screen bg-slate-50 text-slate-900 pb-24">
+      <header className="bg-blue-700 text-white px-4 pt-4 pb-5 rounded-b-3xl shadow-md">
+        <div className="mx-auto max-w-md space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h1 className="text-xl font-bold tracking-tight">SardiGo</h1>
+              <p className="text-xs text-blue-100">{t.tagline}</p>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="inline-flex rounded-lg bg-blue-800/80 p-0.5">
+                {(["en", "hi", "bn"] as const).map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    onClick={() => handleLangChange(l)}
+                    className={`px-2 py-1 text-[11px] font-semibold rounded-md uppercase transition ${
+                      lang === l ? "bg-white text-blue-700" : "text-blue-100 hover:text-white"
+                    }`}
+                  >
+                    {l}
+                  </button>
+                ))}
+              </div>
               <button
-                key={l}
                 type="button"
-                onClick={() => handleLangChange(l)}
-                className={`px-2 py-1 text-[11px] font-semibold rounded-md uppercase transition ${
-                  lang === l ? "bg-sky-500 text-slate-950" : "text-slate-400 hover:text-slate-200"
-                }`}
+                onClick={handleDemoToggle}
+                className="inline-flex items-center gap-1 rounded-full bg-blue-600 hover:bg-blue-500 border border-blue-400/50 px-2.5 py-1 text-[11px] font-medium text-white"
               >
-                {l}
+                <Sparkles className="h-3 w-3" />
+                {demoRoute === "salt-lake-esplanade" ? "Salt Lake" : "Noida–CP"}
               </button>
-            ))}
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={handleDemoToggle}
-            className="inline-flex items-center gap-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1.5 text-[11px] font-medium text-sky-300 transition"
-          >
-            <Sparkles className="h-3 w-3" />
-            {demoRoute === "salt-lake-esplanade" ? "Salt Lake" : "Noida–CP"}
-          </button>
+          <p className="text-xs text-blue-100/95">{t.heroDesc}</p>
         </div>
       </header>
 
-      {/* Clear Value Prop Banner */}
-      <p className="text-xs text-sky-200/90 bg-sky-500/10 border border-sky-500/20 rounded-xl px-3 py-2">
-        {t.heroDesc}
-      </p>
+      <main className="mx-auto max-w-md px-4 pt-4 space-y-4">
+        {errorMsg && (
+          <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            {errorMsg}
+          </p>
+        )}
 
-      {/* Route Inputs */}
-      <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-3.5 space-y-2.5">
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={originText}
-            onChange={(e) => {
-              setOriginText(e.target.value);
-              setIsDemoMode(false);
-            }}
-            placeholder={t.originPlaceholder}
-            aria-label="Origin"
-            className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
-          />
-          <button
-            type="button"
-            onClick={handleUseMyLocation}
-            title="Use my location"
-            className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-slate-800 hover:bg-slate-700 px-3 py-2 text-xs font-medium text-slate-200"
-          >
-            <LocateFixed className="h-3.5 w-3.5 text-sky-400" />
-            GPS
-          </button>
-        </div>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={destText}
-            onChange={(e) => {
-              setDestText(e.target.value);
-              setIsDemoMode(false);
-            }}
-            placeholder={t.destPlaceholder}
-            aria-label="Destination"
-            className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
-          />
-          <button
-            type="button"
-            onClick={() => fetchRisk(mode, offsetMinutes, false)}
-            disabled={loading}
-            className="shrink-0 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-slate-950"
-          >
-            {loading ? "..." : "Check"}
-          </button>
-        </div>
+        {step === 1 && (
+          <section className="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 space-y-4">
+            <h2 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+              <MapPin className="h-4 w-4 text-blue-600" />
+              1. Route &amp; Travel Options
+            </h2>
 
-        {/* Mode Selector */}
-        <div className="grid grid-cols-3 gap-2 pt-1">
+            <div className="space-y-2.5">
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={originText}
+                  onChange={(e) => {
+                    setOriginText(e.target.value);
+                    setIsDemoMode(false);
+                  }}
+                  placeholder={t.originPlaceholder}
+                  aria-label="Origin"
+                  className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
+                />
+                <button
+                  type="button"
+                  onClick={handleUseMyLocation}
+                  className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700"
+                >
+                  <LocateFixed className="h-3.5 w-3.5" />
+                  {t.gps}
+                </button>
+              </div>
+              <input
+                type="text"
+                value={destText}
+                onChange={(e) => {
+                  setDestText(e.target.value);
+                  setIsDemoMode(false);
+                }}
+                placeholder={t.destPlaceholder}
+                aria-label="Destination"
+                className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              {(
+                [
+                  { id: "bike", label: t.bike, Icon: Bike },
+                  { id: "walk", label: t.walk, Icon: Footprints },
+                  { id: "bus", label: t.bus, Icon: Bus },
+                ] as const
+              ).map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setMode(id);
+                    fetchRisk(id, offsetMinutes);
+                  }}
+                  className={`flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-semibold border transition ${
+                    mode === id
+                      ? "bg-blue-600 border-blue-600 text-white shadow-sm"
+                      : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs text-slate-600">
+                <span className="inline-flex items-center gap-1 font-medium">
+                  <Clock className="h-3.5 w-3.5 text-blue-600" />
+                  {t.departure}
+                </span>
+                <span className="font-bold text-blue-700">
+                  {offsetMinutes === 0 ? t.now : `+${offsetMinutes / 60}h`}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={180}
+                step={30}
+                value={offsetMinutes}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  setOffsetMinutes(next);
+                  fetchRisk(mode, next);
+                }}
+                className="w-full accent-blue-600"
+              />
+              <div className="flex justify-between text-[10px] text-slate-400">
+                <span>{t.now}</span>
+                <span>+1h</span>
+                <span>+2h</span>
+                <span>+3h</span>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600">
+                <Thermometer className="h-3.5 w-3.5 text-blue-600" />
+                Thermal Comfort
+              </span>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { id: "cold", label: "Runs Cold" },
+                    { id: "balanced", label: "Balanced" },
+                    { id: "warm", label: "Runs Warm" },
+                  ] as const
+                ).map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => setComfort(c.id)}
+                    className={`rounded-xl py-2 text-xs font-semibold border transition ${
+                      comfort === c.id
+                        ? "bg-blue-50 border-blue-500 text-blue-700"
+                        : "bg-slate-50 border-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={async () => {
+                await fetchRisk(mode, offsetMinutes, false);
+                setStep(2);
+              }}
+              disabled={loading}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 py-3 text-sm font-semibold text-white shadow-sm"
+            >
+              {loading ? "Checking route..." : "Continue to Outfit Check"}
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </section>
+        )}
+
+        {step === 2 && (
+          <div className="space-y-4">
+            <OutfitCheckCard
+              apiUrl={API_URL}
+              isDemoMode={isDemoMode}
+              apparentTempC={calibratedTemp}
+              mode={mode}
+              departureTime={risk.departure_time}
+              language={lang}
+              onOutfitChange={setOutfitSummary}
+            />
+            <button
+              type="button"
+              onClick={() => setStep(3)}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 py-3 text-sm font-semibold text-white shadow-sm"
+            >
+              View Route Map &amp; Briefing
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="space-y-4">
+            <section className={`rounded-2xl border p-4 shadow-sm ${BANNER_STYLES[risk.color]}`}>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-xs uppercase tracking-wider opacity-75">{risk.route_name}</p>
+                  <h2 className="text-xl font-bold mt-0.5">{risk.verdict}</h2>
+                </div>
+                <div className={`rounded-2xl px-3.5 py-2 text-center ${BADGE_STYLES[risk.color]}`}>
+                  <div className="text-2xl font-extrabold leading-none">
+                    {Math.round(risk.overall_score)}
+                  </div>
+                  <div className="text-[10px] font-semibold uppercase mt-0.5">{risk.band}</div>
+                </div>
+              </div>
+            </section>
+
+            <RouteMap segments={risk.segments} />
+
+            <section className="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                  {t.briefingTitle}
+                </span>
+              </div>
+              <p className="text-sm leading-relaxed text-slate-700">{brief.summary}</p>
+              <div className="flex flex-wrap gap-2">
+                {brief.action_chips.slice(0, 3).map((chip, i) => (
+                  <span
+                    key={i}
+                    className="rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-medium text-blue-700"
+                  >
+                    {chip}
+                  </span>
+                ))}
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                <p className="text-[11px] text-slate-500">{brief.disclaimer}</p>
+                <a
+                  href={`https://wa.me/?text=${whatsappText}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-white"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  WhatsApp
+                </a>
+              </div>
+            </section>
+
+            <section className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowFormula((v) => !v)}
+                className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                <span>{t.whyScore}</span>
+                {showFormula ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              </button>
+              {showFormula && (
+                <div className="px-4 pb-4 pt-1 space-y-2 text-xs text-slate-600 border-t border-slate-100">
+                  <p className="text-[11px] text-slate-500">{t.formulaNote}</p>
+                  <p className="font-mono text-[11px] text-blue-700 bg-blue-50 p-2 rounded-lg">
+                    Score = 0.30×Cold + 0.35×Fog + 0.20×AQI + 0.15×Darkness
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="bg-slate-50 p-2 rounded-lg">
+                      Cold (30%): <strong>{risk.factor_breakdown.cold_score}</strong>
+                    </div>
+                    <div className="bg-slate-50 p-2 rounded-lg">
+                      Fog (35%): <strong>{risk.factor_breakdown.fog_score}</strong>
+                    </div>
+                    <div className="bg-slate-50 p-2 rounded-lg">
+                      AQI (20%): <strong>{risk.factor_breakdown.aqi_score}</strong>
+                    </div>
+                    <div className="bg-slate-50 p-2 rounded-lg">
+                      Darkness (15%): <strong>{risk.factor_breakdown.darkness_score}</strong>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+      </main>
+
+      <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 px-4 py-2 z-50">
+        <div className="mx-auto max-w-md grid grid-cols-3 gap-2">
           {(
             [
-              { id: "bike", label: "Bike/Scooty", Icon: Bike },
-              { id: "walk", label: "Walk", Icon: Footprints },
-              { id: "bus", label: "Bus", Icon: Bus },
+              { id: 1, label: "1. Route", Icon: MapPin },
+              { id: 2, label: "2. Outfit", Icon: Shirt },
+              { id: 3, label: "3. Results", Icon: Sparkles },
             ] as const
           ).map(({ id, label, Icon }) => (
             <button
               key={id}
               type="button"
-              onClick={() => {
-                setMode(id);
-                fetchRisk(id, offsetMinutes);
-              }}
-              className={`flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-medium border transition ${
-                mode === id
-                  ? "bg-sky-500/20 border-sky-400 text-sky-300"
-                  : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
+              onClick={() => setStep(id)}
+              className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold transition ${
+                step === id ? "bg-blue-600 text-white" : "text-slate-500 hover:bg-slate-100"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
+              <Icon className="h-4 w-4 mb-0.5" />
               {label}
             </button>
           ))}
         </div>
-
-        {/* Departure Slider (Now to +3h) */}
-        <div className="pt-1 space-y-1">
-          <div className="flex items-center justify-between text-xs text-slate-400">
-            <span className="inline-flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5 text-sky-400" />
-              Departure
-            </span>
-            <span className="font-medium text-slate-200">
-              {offsetMinutes === 0 ? "Now" : `+${offsetMinutes / 60}h`}
-            </span>
-          </div>
-          <input
-            type="range"
-            min={0}
-            max={180}
-            step={30}
-            value={offsetMinutes}
-            onChange={(e) => {
-              const next = Number(e.target.value);
-              setOffsetMinutes(next);
-              fetchRisk(mode, next);
-            }}
-            className="w-full accent-sky-400"
-          />
-          <div className="flex justify-between text-[10px] text-slate-500">
-            <span>Now</span>
-            <span>+1h</span>
-            <span>+2h</span>
-            <span>+3h</span>
-          </div>
-        </div>
-      </section>
-
-      {errorMsg && (
-        <p className="text-xs text-amber-300 bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2">
-          {errorMsg}
-        </p>
-      )}
-
-      {/* Check My Outfit (Primary Focus) */}
-      <OutfitCheckCard
-        apiUrl={API_URL}
-        isDemoMode={isDemoMode}
-        apparentTempC={risk.factor_breakdown.effective_temp_c}
-        mode={mode}
-        departureTime={risk.departure_time}
-        language={lang}
-        onOutfitChange={setOutfitSummary}
-      />
-
-      {/* Big Verdict Banner */}
-      <section className={`rounded-2xl border p-4 ${BANNER_STYLES[risk.color]}`}>
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs uppercase tracking-wider opacity-80">{risk.route_name}</p>
-            <h2 className="text-xl font-bold mt-0.5">{risk.verdict}</h2>
-          </div>
-          <div className={`rounded-2xl px-3.5 py-2 text-center ${BADGE_STYLES[risk.color]}`}>
-            <div className="text-2xl font-extrabold leading-none">{Math.round(risk.overall_score)}</div>
-            <div className="text-[10px] font-semibold uppercase mt-0.5">{risk.band}</div>
-          </div>
-        </div>
-      </section>
-
-      {/* Leaflet Map */}
-      <RouteMap segments={risk.segments} />
-
-      {/* Briefing + EN/HI/BN Toggle + Action Chips */}
-      <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Commute Briefing
-          </span>
-          <div className="inline-flex rounded-lg bg-slate-950 p-0.5 border border-slate-800">
-            {(["en", "hi", "bn"] as const).map((l) => (
-              <button
-                key={l}
-                type="button"
-                onClick={() => handleLangChange(l)}
-                className={`px-2.5 py-1 text-xs font-semibold rounded-md uppercase transition ${
-                  lang === l ? "bg-sky-500 text-slate-950" : "text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <p className="text-sm leading-relaxed text-slate-200">{brief.summary}</p>
-
-        <div className="flex flex-wrap gap-2">
-          {brief.action_chips.slice(0, 3).map((chip, i) => (
-            <span
-              key={i}
-              className="rounded-full bg-slate-800 border border-slate-700 px-3 py-1 text-xs text-sky-300"
-            >
-              {chip}
-            </span>
-          ))}
-        </div>
-
-        <div className="flex items-center justify-between pt-1 border-t border-slate-800/80">
-          <p className="text-[11px] text-slate-500">{brief.disclaimer}</p>
-          <a
-            href={`https://wa.me/?text=${whatsappText}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            WhatsApp
-          </a>
-        </div>
-      </section>
-
-      {/* Why This Score Accordion */}
-      <section className="rounded-2xl bg-slate-900/90 border border-slate-800 overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setShowFormula((v) => !v)}
-          className="w-full flex items-center justify-between px-4 py-3 text-xs font-semibold text-slate-300 hover:bg-slate-800/50"
-        >
-          <span>{t.whyScore}</span>
-          {showFormula ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-        </button>
-        {showFormula && (
-          <div className="px-4 pb-4 pt-1 space-y-2 text-xs text-slate-300 border-t border-slate-800">
-            <p className="text-[11px] text-slate-400">{t.formulaNote}</p>
-            <p className="font-mono text-[11px] text-sky-300 bg-slate-950 p-2 rounded-lg">
-              Score = 0.30×Cold + 0.35×Fog + 0.20×AQI + 0.15×Darkness
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <div className="bg-slate-950 p-2 rounded-lg">
-                Cold (30%): <strong>{risk.factor_breakdown.cold_score}</strong>
-              </div>
-              <div className="bg-slate-950 p-2 rounded-lg">
-                Fog (35%): <strong>{risk.factor_breakdown.fog_score}</strong>
-              </div>
-              <div className="bg-slate-950 p-2 rounded-lg">
-                AQI (20%): <strong>{risk.factor_breakdown.aqi_score}</strong>
-              </div>
-              <div className="bg-slate-950 p-2 rounded-lg">
-                Darkness (15%): <strong>{risk.factor_breakdown.darkness_score}</strong>
-              </div>
-            </div>
-            <p className="text-[11px] text-slate-400">
-              Bands: Low &lt;30 (Green) • Moderate 30–60 (Amber) • High &gt;60 (Red)
-            </p>
-          </div>
-        )}
-      </section>
-    </main>
+      </nav>
+    </div>
   );
 }

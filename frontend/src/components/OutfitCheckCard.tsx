@@ -91,7 +91,7 @@ export default function OutfitCheckCard({
   language,
   onOutfitChange,
 }: OutfitCheckCardProps) {
-  const [tab, setTab] = useState<InputTab>("video");
+  const [tab, setTab] = useState<InputTab>("photos");
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [videoWarning, setVideoWarning] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<string>("");
@@ -306,12 +306,12 @@ export default function OutfitCheckCard({
         </button>
       </div>
 
-      {/* 3 Input Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-950 p-1 border border-slate-800">
+      {/* 3 Input Tabs (Photo-first) */}
+      <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 border border-slate-200">
         {(
           [
-            { id: "video", label: t.videoTab, Icon: Video },
             { id: "photos", label: t.photoTab, Icon: Camera },
+            { id: "video", label: t.videoTab, Icon: Video },
             { id: "voice", label: t.voiceTab, Icon: Mic },
           ] as const
         ).map(({ id, label, Icon }) => (
@@ -319,8 +319,8 @@ export default function OutfitCheckCard({
             key={id}
             type="button"
             onClick={() => setTab(id)}
-            className={`flex items-center justify-center gap-1 rounded-lg py-1.5 text-xs font-medium transition ${
-              tab === id ? "bg-sky-500 text-slate-950" : "text-slate-400 hover:text-slate-200"
+            className={`flex items-center justify-center gap-1 rounded-lg py-2 text-xs font-semibold transition ${
+              tab === id ? "bg-blue-600 text-white shadow-sm" : "text-slate-600 hover:text-slate-900"
             }`}
           >
             <Icon className="h-3.5 w-3.5" />
