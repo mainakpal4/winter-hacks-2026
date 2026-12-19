@@ -67,6 +67,26 @@ export default function RouteMap({ segments }: RouteMapProps) {
     });
 
     if (bounds.isValid()) {
+      const startPt = segments[0].start;
+      const endPt = segments[segments.length - 1].end;
+      L.circleMarker(startPt, {
+        radius: 7,
+        color: "#1d4ed8",
+        fillColor: "#3b82f6",
+        fillOpacity: 1,
+        weight: 2,
+      })
+        .bindTooltip("Start")
+        .addTo(group);
+      L.circleMarker(endPt, {
+        radius: 7,
+        color: "#991b1b",
+        fillColor: "#ef4444",
+        fillOpacity: 1,
+        weight: 2,
+      })
+        .bindTooltip("Destination")
+        .addTo(group);
       map.fitBounds(bounds, { padding: [24, 24] });
     }
   }, [segments]);

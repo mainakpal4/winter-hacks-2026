@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import {
   ArrowRight,
+  ArrowUpDown,
   Bike,
   Bus,
   ChevronDown,
@@ -62,8 +63,8 @@ export default function HomePage() {
   const [offsetMinutes, setOffsetMinutes] = useState<number>(0);
   const [comfort, setComfort] = useState<ComfortPref>("balanced");
   const [lang, setLang] = useState<Language>("en");
-  const [demoRoute, setDemoRoute] = useState<"salt-lake-esplanade" | "noida-cp">("salt-lake-esplanade");
-  const [isDemoMode, setIsDemoMode] = useState<boolean>(true);
+  const [demoRoute] = useState<"salt-lake-esplanade" | "noida-cp">("salt-lake-esplanade");
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(!API_URL);
   const [showFormula, setShowFormula] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -89,9 +90,10 @@ export default function HomePage() {
         return;
       }
       try {
-        const bestTime = new Date(riskData.best_departure.departure_time).toLocaleTimeString([], {
+        const bestTime = new Date(riskData.best_departure.departure_time).toLocaleTimeString("en-IN", {
           hour: "2-digit",
           minute: "2-digit",
+          hour12: true,
         });
         const res = await fetch(`${API_URL}/brief`, {
           method: "POST",
@@ -215,13 +217,10 @@ export default function HomePage() {
     );
   };
 
-  const handleDemoToggle = () => {
-    const nextRoute = demoRoute === "salt-lake-esplanade" ? "noida-cp" : "salt-lake-esplanade";
-    setDemoRoute(nextRoute);
-    setIsDemoMode(true);
-    const demo = buildDemoRisk(nextRoute, mode, offsetMinutes);
-    setRisk(demo);
-    setBrief(buildDemoBrief(demo, lang));
+  const handleSwapLocations = () => {
+    setOriginText(destText);
+    setDestText(originText);
+    setIsDemoMode(false);
   };
 
   const handleLangChange = (nextLang: Language) => {
@@ -229,9 +228,10 @@ export default function HomePage() {
     fetchBrief(risk, nextLang);
   };
 
-  const depFormatted = new Date(risk.departure_time).toLocaleTimeString([], {
+  const depFormatted = new Date(risk.departure_time).toLocaleTimeString("en-IN", {
     hour: "2-digit",
     minute: "2-digit",
+    hour12: true,
   });
   const outfitLine = outfitSummary
     ? `🧥 Outfit: ${outfitSummary.verdict.toUpperCase()} (${outfitSummary.warmth_score}/${outfitSummary.required_score}) — ${outfitSummary.recommendation}`
@@ -275,14 +275,6 @@ export default function HomePage() {
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={handleDemoToggle}
-                className="inline-flex items-center gap-1 rounded-full bg-blue-600 hover:bg-blue-500 border border-blue-400/50 px-2.5 py-1 text-[11px] font-medium text-white"
-              >
-                <Sparkles className="h-3 w-3" />
-                {demoRoute === "salt-lake-esplanade" ? "Salt Lake" : "Noida–CP"}
-              </button>
             </div>
           </div>
           <p className="text-xs text-blue-100/95">{t.heroDesc}</p>
@@ -323,6 +315,17 @@ export default function HomePage() {
                 >
                   <LocateFixed className="h-3.5 w-3.5" />
                   {t.gps}
+                </button>
+              </div>
+              <div className="flex justify-center -my-1">
+                <button
+                  type="button"
+                  onClick={handleSwapLocations}
+                  title="Swap origin and destination"
+                  className="inline-flex items-center gap-1 rounded-full bg-slate-100 hover:bg-blue-50 border border-slate-200 px-3 py-1 text-[11px] font-semibold text-slate-600 hover:text-blue-700 transition"
+                >
+                  <ArrowUpDown className="h-3 w-3" />
+                  Swap
                 </button>
               </div>
               <input

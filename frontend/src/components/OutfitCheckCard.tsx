@@ -29,15 +29,15 @@ const HIDDEN_LAYER_CHIPS = [
 const VERDICT_BADGE: Record<OutfitCheckResponse["verdict"], { label: string; cls: string }> = {
   insufficient: {
     label: "Insufficient (Under-dressed)",
-    cls: "bg-rose-500/20 border-rose-500/50 text-rose-200",
+    cls: "bg-rose-50 border-rose-300 text-rose-900",
   },
   perfect: {
     label: "Perfect",
-    cls: "bg-emerald-500/20 border-emerald-500/50 text-emerald-200",
+    cls: "bg-emerald-50 border-emerald-300 text-emerald-900",
   },
   extra: {
     label: "Extra (Over-dressed)",
-    cls: "bg-amber-500/20 border-amber-500/50 text-amber-200",
+    cls: "bg-amber-50 border-amber-300 text-amber-900",
   },
 };
 
@@ -290,16 +290,16 @@ export default function OutfitCheckCard({
   const t = UI_TEXT[language];
 
   return (
-    <section className="rounded-2xl bg-slate-900/90 border border-slate-800 p-4 space-y-3.5">
+    <section className="rounded-2xl bg-white border border-slate-200 shadow-sm p-4 space-y-3.5 text-slate-900">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <Shirt className="h-4 w-4 text-sky-400" />
-          <h3 className="text-sm font-semibold text-slate-100">{t.outfitTitle}</h3>
+          <Shirt className="h-4 w-4 text-blue-600" />
+          <h3 className="text-sm font-bold text-slate-800">{t.outfitTitle}</h3>
         </div>
         <button
           type="button"
           onClick={handleLoadDemoOutfit}
-          className="inline-flex items-center gap-1 rounded-full bg-slate-800 hover:bg-slate-700 border border-slate-700 px-2.5 py-1 text-[11px] font-medium text-sky-300"
+          className="inline-flex items-center gap-1 rounded-full bg-blue-50 hover:bg-blue-100 border border-blue-200 px-2.5 py-1 text-[11px] font-medium text-blue-700"
         >
           <Sparkles className="h-3 w-3" />
           {t.loadDemoOutfit}
@@ -332,7 +332,7 @@ export default function OutfitCheckCard({
       {/* Tab Content */}
       {tab === "video" && (
         <div className="space-y-2">
-          <label className="block w-full cursor-pointer rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-3 text-center text-xs text-slate-300 hover:border-sky-500">
+          <label className="block w-full cursor-pointer rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-center text-xs text-slate-600 hover:border-blue-500">
             <input
               type="file"
               accept="video/*"
@@ -342,7 +342,7 @@ export default function OutfitCheckCard({
             />
             Tap to record or upload 3–5s outfit clip
           </label>
-          {videoWarning && <p className="text-[11px] text-amber-300">{videoWarning}</p>}
+          {videoWarning && <p className="text-[11px] text-amber-700">{videoWarning}</p>}
           {videoPreviewUrl && (
             <video src={videoPreviewUrl} controls className="w-full max-h-40 rounded-xl bg-black" />
           )}
@@ -350,7 +350,7 @@ export default function OutfitCheckCard({
       )}
 
       {tab === "photos" && (
-        <label className="block w-full cursor-pointer rounded-xl border border-dashed border-slate-700 bg-slate-950/60 p-3 text-center text-xs text-slate-300 hover:border-sky-500">
+        <label className="block w-full cursor-pointer rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3 text-center text-xs text-slate-600 hover:border-blue-500">
           <input
             type="file"
             accept="image/*"
@@ -369,18 +369,18 @@ export default function OutfitCheckCard({
               type="button"
               onClick={handleVoiceMic}
               className={`shrink-0 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold ${
-                listening ? "bg-rose-500 text-white" : "bg-sky-500 text-slate-950"
+                listening ? "bg-rose-600 text-white" : "bg-blue-600 text-white"
               }`}
             >
               <Mic className="h-3.5 w-3.5" />
-              {listening ? "Listening..." : "Tap Mic"}
+              {listening ? t.listening : t.tapMic}
             </button>
             <input
               type="text"
               value={transcript}
               onChange={(e) => setTranscript(e.target.value)}
               placeholder="Or type: cotton hoodie and windbreaker"
-              className="w-full rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+              className="w-full rounded-xl bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
             />
           </div>
           <button
@@ -393,25 +393,25 @@ export default function OutfitCheckCard({
                 confirmed_chips: chips,
               })
             }
-            className="w-full rounded-xl bg-slate-800 hover:bg-slate-700 py-1.5 text-xs font-medium text-slate-200"
+            className="w-full rounded-xl bg-slate-100 hover:bg-slate-200 py-1.5 text-xs font-semibold text-slate-700"
           >
-            Analyze Voice / Text
+            {t.analyzeVoice}
           </button>
         </div>
       )}
 
       {/* Editable Garment Tags */}
       <div className="space-y-1.5">
-        <p className="text-[11px] font-medium text-slate-400">Detected Garments</p>
+        <p className="text-[11px] font-medium text-slate-500">{t.detectedGarments}</p>
         <div className="flex flex-wrap gap-1.5">
           {garments.map((g) => (
             <span
               key={g}
-              className="inline-flex items-center gap-1 rounded-full bg-slate-800 border border-slate-700 px-2.5 py-1 text-xs text-slate-200"
+              className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-2.5 py-1 text-xs text-slate-800"
             >
               {g.replace(/_/g, " ")}
               <button type="button" onClick={() => removeGarment(g)} aria-label={`Remove ${g}`}>
-                <X className="h-3 w-3 text-slate-400 hover:text-rose-400" />
+                <X className="h-3 w-3 text-slate-400 hover:text-rose-600" />
               </button>
             </span>
           ))}
@@ -421,23 +421,23 @@ export default function OutfitCheckCard({
             type="text"
             value={newGarment}
             onChange={(e) => setNewGarment(e.target.value)}
-            placeholder="+ Add item (e.g. sweater)"
-            className="w-full rounded-lg bg-slate-950 border border-slate-800 px-2.5 py-1.5 text-xs text-slate-100 focus:outline-none focus:border-sky-500"
+            placeholder={t.addItemPlaceholder}
+            className="w-full rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5 text-xs text-slate-900 focus:outline-none focus:border-blue-500"
           />
           <button
             type="button"
             onClick={addGarment}
-            className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 text-xs text-slate-200"
+            className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700"
           >
             <Plus className="h-3.5 w-3.5" />
-            Add
+            {t.addBtn}
           </button>
         </div>
       </div>
 
       {/* 1-Tap Hidden-Layer Chips */}
       <div className="space-y-1.5">
-        <p className="text-[11px] font-medium text-slate-400">Hidden Layers (1-tap)</p>
+        <p className="text-[11px] font-medium text-slate-500">{t.hiddenLayers}</p>
         <div className="flex flex-wrap gap-1.5">
           {HIDDEN_LAYER_CHIPS.map((c) => {
             const active = chips.includes(c.id);
@@ -448,8 +448,8 @@ export default function OutfitCheckCard({
                 onClick={() => toggleChip(c.id)}
                 className={`rounded-full px-2.5 py-1 text-xs font-medium border transition ${
                   active
-                    ? "bg-sky-500/20 border-sky-400 text-sky-300"
-                    : "bg-slate-950 border-slate-800 text-slate-400 hover:text-slate-200"
+                    ? "bg-blue-600 border-blue-600 text-white"
+                    : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                 }`}
               >
                 {c.label}
