@@ -54,6 +54,7 @@ export interface BriefResponse {
   action_chips: string[];
   disclaimer: string;
   used_fallback?: boolean;
+  fallback_reason?: string | null;
 }
 
 export type OutfitVerdict = "insufficient" | "perfect" | "extra";
@@ -69,4 +70,5 @@ export interface OutfitCheckResponse {
   recommendation: string;
   disclaimer: string;
   used_fallback?: boolean;
+  fallback_reason?: string | null;
 }

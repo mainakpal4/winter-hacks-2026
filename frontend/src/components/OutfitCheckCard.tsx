@@ -181,13 +181,15 @@ export default function OutfitCheckCard({
         const data: OutfitCheckResponse = await res.json();
         setResult(data);
         onOutfitChange?.(data);
-        if (data.detected_garments.length > 0) {
+        if (data.used_fallback && payload.media_base64 && payload.media_base64.length > 0) {
+          setGarments([]);
+        } else if (data.detected_garments.length > 0) {
           setGarments(data.detected_garments);
         }
         if (payload.media_base64 && payload.media_base64.length > 0) {
           setVisionStatus(
             data.used_fallback
-              ? "Fallback mode — please tap items below"
+              ? `Couldn't analyze photo — tap what you're wearing${data.fallback_reason ? ` (${data.fallback_reason})` : ""}`
               : `Analyzed ${payload.media_base64.length} frame(s) via Bedrock Nova Lite`
           );
         }

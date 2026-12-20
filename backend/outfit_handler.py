@@ -2,13 +2,18 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import os
 from typing import Any, Dict, List, Literal, Optional
 
 import boto3
+from botocore.config import Config
 from pydantic import BaseModel, Field
 
 from outfit_model import GARMENT_WARMTH, OutfitEvaluation, OutfitVerdict, evaluate_outfit
+
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
 
 DISCLAIMERS: Dict[str, str] = {
     "en": "Informational commute guidance only — not medical advice.",
@@ -46,6 +51,7 @@ class OutfitCheckResponse(BaseModel):
     recommendation: str
     disclaimer: str
     used_fallback: bool = False
+    fallback_reason: Optional[str] = None
 
 
 def _parse_transcript_garments(transcript: str) -> List[str]:
@@ -57,18 +63,50 @@ def _parse_transcript_garments(transcript: str) -> List[str]:
     return found
 
 
+def _decode_image(b64: str) -> bytes:
+    if b64.strip().startswith("data:"):
+        b64 = b64.split(",", 1)[1]
+    return base64.b64decode(b64)
+
+
+def _image_format(raw: bytes) -> str:
+    if raw[:2] == b"\xff\xd8":
+        return "jpeg"
+    if raw[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    if raw[:4] == b"RIFF" and raw[8:12] == b"WEBP":
+        return "webp"
+    raise ValueError("Unsupported image format (expected JPEG/PNG/WEBP)")
+
+
+def _extract_json(text: str) -> Dict[str, Any]:
+    start, end = text.find("{"), text.rfind("}")
+    if start == -1 or end == -1:
+        raise ValueError(f"No JSON object in model reply: {text[:200]!r}")
+    return json.loads(text[start : end + 1])
+
+
 def _extract_from_bedrock_vision(
     media_base64: List[str], input_type: str
-) -> Optional[VisionExtraction]:
+) -> tuple[Optional[VisionExtraction], Optional[str]]:
     model_id = os.environ.get("BEDROCK_MODEL_ID", "us.amazon.nova-lite-v1:0")
+    bedrock_region = os.environ.get("BEDROCK_REGION", "us-east-1")
     try:
-        client = boto3.client("bedrock-runtime")
+        client = boto3.client(
+            "bedrock-runtime",
+            region_name=bedrock_region,
+            config=Config(connect_timeout=5, read_timeout=20, retries={"max_attempts": 1}),
+        )
         content_blocks: List[Dict[str, Any]] = []
         for b64 in media_base64[:3]:
-            raw_bytes = base64.b64decode(b64)
+            raw_bytes = _decode_image(b64)
+            if len(raw_bytes) > 3_500_000:
+                raise ValueError("Image larger than 3.5 MB after compression")
             content_blocks.append(
-                {"image": {"format": "jpeg", "source": {"bytes": raw_bytes}}}
+                {"image": {"format": _image_format(raw_bytes), "source": {"bytes": raw_bytes}}}
             )
+        if not content_blocks:
+            raise ValueError("No images received")
 
         allowed_ids = ", ".join(GARMENT_WARMTH.keys())
         content_blocks.append(
@@ -87,12 +125,12 @@ def _extract_from_bedrock_vision(
             inferenceConfig={"maxTokens": 250, "temperature": 0.0},
         )
         text = resp["output"]["message"]["content"][0]["text"].strip()
-        if text.startswith("```"):
-            text = text.strip("`").removeprefix("json").strip()
-        parsed = json.loads(text)
-        return VisionExtraction(**parsed)
-    except Exception:
-        return None
+        logger.info("Nova raw reply: %s", text)
+        parsed = _extract_json(text)
+        return VisionExtraction(**parsed), None
+    except Exception as exc:
+        logger.exception("Outfit vision failed")
+        return None, f"{type(exc).__name__}: {str(exc)[:300]}"
 
 
 def _localized_recommendation(
@@ -121,18 +159,20 @@ def _localized_recommendation(
 
 def handle_outfit_check(req: OutfitCheckRequest) -> OutfitCheckResponse:
     used_fallback = False
+    fallback_reason: Optional[str] = None
     detected_garments = list(req.confirmed_garments)
     exposed_zones: List[str] = []
     windproof_estimate = "low"
 
     if req.input_type in ("video", "photos") and req.media_base64:
-        vision = _extract_from_bedrock_vision(req.media_base64, req.input_type)
+        vision, fallback_reason = _extract_from_bedrock_vision(req.media_base64, req.input_type)
         if vision:
             detected_garments = list(dict.fromkeys([*detected_garments, *vision.detected_garments]))
             exposed_zones = vision.exposed_zones
             windproof_estimate = vision.windproof_estimate
         else:
             used_fallback = True
+            detected_garments = []
     elif req.input_type == "voice" and req.transcript:
         parsed = _parse_transcript_garments(req.transcript)
         detected_garments = list(dict.fromkeys([*detected_garments, *parsed]))
@@ -156,6 +196,7 @@ def handle_outfit_check(req: OutfitCheckRequest) -> OutfitCheckResponse:
         recommendation=_localized_recommendation(eval_res, req.language, req.apparent_temp_c),
         disclaimer=DISCLAIMERS[req.language],
         used_fallback=used_fallback,
+        fallback_reason=fallback_reason,
     )
 
 
