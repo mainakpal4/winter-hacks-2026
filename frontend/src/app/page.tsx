@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUpDown,
@@ -71,6 +71,7 @@ export default function HomePage() {
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [outfitSummary, setOutfitSummary] = useState<OutfitCheckResponse | null>(null);
+  const geocodeCacheRef = useRef<Record<string, [number, number]>>({});
 
   const [risk, setRisk] = useState<RiskResponse>(() =>
     buildDemoRisk("salt-lake-esplanade", "bike", 0)
@@ -137,19 +138,25 @@ export default function HomePage() {
       setErrorMsg(null);
       try {
         const parseCoordOrGeocode = async (txt: string): Promise<[number, number] | null> => {
-          const parts = txt.split(",").map((s) => Number(s.trim()));
+          const trimmed = txt.trim();
+          const parts = trimmed.split(",").map((s) => Number(s.trim()));
           if (parts.length === 2 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
             return [parts[0], parts[1]];
           }
-          if (!txt.trim()) return null;
+          if (!trimmed) return null;
+          if (geocodeCacheRef.current[trimmed]) {
+            return geocodeCacheRef.current[trimmed];
+          }
           try {
-            const q = encodeURIComponent(`${txt.trim()}, India`);
+            const q = encodeURIComponent(`${trimmed}, India`);
             const geoRes = await fetch(
               `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`
             );
             const geoData = await geoRes.json();
             if (Array.isArray(geoData) && geoData[0]) {
-              return [Number(geoData[0].lat), Number(geoData[0].lon)];
+              const coords: [number, number] = [Number(geoData[0].lat), Number(geoData[0].lon)];
+              geocodeCacheRef.current[trimmed] = coords;
+              return coords;
             }
           } catch {
             // fallback handled below
