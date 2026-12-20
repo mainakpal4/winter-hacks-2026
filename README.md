@@ -1,8 +1,8 @@
 # SardiGo — AI-Powered Commute-Aware Outfit Intelligence
 
-**SardiGo** is a mobile-first Progressive Web App (PWA) for two-wheeler riders, walkers, and bus commuters in India. Instead of checking static city weather, SardiGo combines **four real-time contexts**—your **outfit**, **route-specific weather & AQI**, **travel mode** (wind-chill at 35 km/h bike vs. 5 km/h walk), and **departure time**—to tell you whether your outfit can handle the commute and when it's safest to leave.
+**Live App:** [SardiGo PWA](https://winter-hacks-2026.amplify.app) • **Demo Video:** [Watch 3-min Demo](https://youtu.be/D4DQKBlPgZ0)
 
-**Live App:** https://winter-hacks-2026.amplify.app
+**SardiGo** is a mobile-first Progressive Web App (PWA) for two-wheeler riders, walkers, and bus commuters in India. Instead of checking static city weather, SardiGo combines **four real-time contexts**—your **outfit**, **route-specific weather & AQI**, **travel mode** (wind-chill at 35 km/h bike vs. 5 km/h walk), and **departure time**—to tell you whether your outfit can handle the commute and when it's safest to leave.
 
 | 1. Route & Travel Options | 2. Multimodal Outfit Check | 3. Map, Briefing & Dispatch |
 | :---: | :---: | :---: |
