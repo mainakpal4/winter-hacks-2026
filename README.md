@@ -11,9 +11,14 @@ SardiGo helps two-wheeler riders, walkers, and bus commuters in India decide **w
 
 ## Risk & Outfit Formulas (Deterministic, in Python)
 - **Winter Commute Risk Score (0–100)**:
-  `Score = 0.30 × Cold (speed-adjusted apparent temp) + 0.35 × Fog (IMD visibility) + 0.20 × AQI (US EPA) + 0.15 × Darkness (civil twilight)`
+  `Score = 0.30 × Cold + 0.35 × Fog + 0.20 × AQI + 0.15 × Darkness`
   - **Low**: `< 30` | **Moderate**: `30–60` | **High**: `> 60`
-- **Outfit Suitability**: Compares total garment insulation + wind-block against `apparent_temp_c` and travel-mode wind chill (`insufficient` | `perfect` | `extra`).
+- **Standards Grounding**:
+  - **Fog (35%)**: **IMD (India Meteorological Department)** fog visibility thresholds (`<200 m` very dense fog, `200–500 m` dense fog).
+  - **Cold (30%)**: **Open-Meteo apparent temperature** + speed-adjusted wind chill for two-wheelers (`35 km/h`).
+  - **AQI (20%)**: **US EPA / CPCB** AQI breakpoints (`≤50` Good, `>200` Very Unhealthy).
+  - **Darkness (15%)**: **Civil twilight** (`±30 min` around sunrise/sunset).
+  - **Outfit Suitability**: Inspired by **ISO 9920 (Clo-value)** garment layering principles (summing inner + mid + outer wind-block layers) calibrated for `8°C–22°C` Indian winters (`insufficient` | `perfect` | `extra`).
 
 ## Local Development & Tests
 ```powershell
