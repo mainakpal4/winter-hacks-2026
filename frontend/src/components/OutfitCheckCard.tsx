@@ -320,6 +320,28 @@ export default function OutfitCheckCard({
     });
   };
 
+  const handleFixOutfit = () => {
+    const additions: string[] = [];
+    if (result.missing_protection.includes("wind_block") && !chips.includes("windbreaker")) {
+      additions.push("windbreaker");
+    }
+    if (result.missing_protection.includes("neck") && !chips.includes("muffler_scarf")) {
+      additions.push("muffler_scarf");
+    }
+    if (additions.length === 0 || result.warmth_score < result.required_score) {
+      if (!chips.includes("thermal_inner")) additions.push("thermal_inner");
+      if (!chips.includes("windbreaker") && !additions.includes("windbreaker")) {
+        additions.push("windbreaker");
+      }
+    }
+    const nextChips = Array.from(new Set([...chips, ...additions]));
+    setChips(nextChips);
+    runOutfitCheck({
+      input_type: "chips_only",
+      confirmed_garments: garments,
+      confirmed_chips: nextChips,
+    });
+  };
   const handleLoadDemoOutfit = () => {
     const demoGarments = ["cotton_hoodie", "windbreaker"];
     const demoChips = ["thermal_inner", "muffler_scarf"];
@@ -533,6 +555,16 @@ export default function OutfitCheckCard({
           </span>
         </div>
         <p className="text-xs opacity-90">{result.recommendation}</p>
+        {result.verdict === "insufficient" && (
+          <button
+            type="button"
+            onClick={handleFixOutfit}
+            className="mt-1 inline-flex items-center gap-1 rounded-lg bg-rose-600 hover:bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white transition"
+          >
+            <Sparkles className="h-3 w-3" />
+            Fix My Outfit (+Recommended Layers)
+          </button>
+        )}
         <p className="text-[10px] opacity-70">{result.disclaimer}</p>
       </div>
     </section>

@@ -7,12 +7,14 @@ import {
   ArrowUpDown,
   Bike,
   Bus,
+  CalendarPlus,
   ChevronDown,
   ChevronUp,
   Clock,
   Footprints,
   LocateFixed,
   MapPin,
+  Navigation,
   Share2,
   Shirt,
   Sparkles,
@@ -217,6 +219,42 @@ export default function HomePage() {
     );
   };
 
+  const handleShiftToBestTime = async () => {
+    const bestMs = new Date(risk.best_departure.departure_time).getTime();
+    const diffMin = Math.max(0, Math.min(180, Math.round((bestMs - Date.now()) / 60000)));
+    const snapped = Math.round(diffMin / 30) * 30;
+    setOffsetMinutes(snapped);
+    await fetchRisk(mode, snapped);
+  };
+
+  const handleDownloadIcs = () => {
+    const start = new Date(risk.best_departure.departure_time);
+    const end = new Date(start.getTime() + 30 * 60000);
+    const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//SardiGo//CommuteReminder//EN",
+      "BEGIN:VEVENT",
+      `DTSTART:${fmt(start)}`,
+      `DTEND:${fmt(end)}`,
+      `SUMMARY:SardiGo Commute: ${originText} to ${destText}`,
+      `DESCRIPTION:${risk.verdict} (${Math.round(risk.overall_score)}/100). ${brief.summary}`,
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+    const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "sardigo-commute-reminder.ics";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const mapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(
+    originText
+  )}&destination=${encodeURIComponent(destText)}`;
   const handleSwapLocations = () => {
     setOriginText(destText);
     setDestText(originText);
@@ -504,18 +542,43 @@ export default function HomePage() {
                   </span>
                 ))}
               </div>
-              <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                <p className="text-[11px] text-slate-500">{brief.disclaimer}</p>
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={handleShiftToBestTime}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 border border-blue-200 px-3 py-2 text-xs font-semibold text-blue-700"
+                >
+                  <Clock className="h-3.5 w-3.5" />
+                  Shift to Best Time
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadIcs}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5" />
+                  Set Reminder
+                </button>
+                <a
+                  href={mapsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 px-3 py-2 text-xs font-semibold text-white"
+                >
+                  <Navigation className="h-3.5 w-3.5" />
+                  Google Maps
+                </a>
                 <a
                   href={`https://wa.me/?text=${whatsappText}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-white"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-xs font-semibold text-white"
                 >
                   <Share2 className="h-3.5 w-3.5" />
                   WhatsApp
                 </a>
               </div>
+              <p className="text-[11px] text-slate-500">{brief.disclaimer}</p>
             </section>
 
             <section className="rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden">
