@@ -60,7 +60,7 @@ def _parse_transcript_garments(transcript: str) -> List[str]:
 def _extract_from_bedrock_vision(
     media_base64: List[str], input_type: str
 ) -> Optional[VisionExtraction]:
-    model_id = os.environ.get("BEDROCK_MODEL_ID", "us.amazon.nova-2-lite-v1:0")
+    model_id = os.environ.get("BEDROCK_MODEL_ID", "us.amazon.nova-lite-v1:0")
     try:
         client = boto3.client("bedrock-runtime")
         content_blocks: List[Dict[str, Any]] = []
