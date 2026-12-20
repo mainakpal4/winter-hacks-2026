@@ -9,6 +9,7 @@ import type { CommuteMode, Language, OutfitCheckResponse } from "@/types/sardigo
 interface OutfitCheckCardProps {
   apiUrl: string;
   isDemoMode: boolean;
+  airTempC: number;
   apparentTempC: number;
   mode: CommuteMode;
   departureTime: string;
@@ -116,6 +117,7 @@ async function extractVideoKeyframes(file: File): Promise<string[]> {
 export default function OutfitCheckCard({
   apiUrl,
   isDemoMode,
+  airTempC,
   apparentTempC,
   mode,
   departureTime,
@@ -551,9 +553,13 @@ export default function OutfitCheckCard({
             {loading ? "Checking..." : badge.label}
           </span>
           <span className="text-xs font-mono">
-            Warmth {result.warmth_score} / Req {result.required_score} ({apparentTempC}°C)
+            Warmth {result.warmth_score} / Req {result.required_score} ({Math.round(apparentTempC)}°C)
           </span>
         </div>
+        <p className="text-[11px] opacity-80">
+          Air temp {airTempC.toFixed(1)}°C → feels like ~{Math.round(apparentTempC)}°C ({mode} at{" "}
+          {mode === "bike" ? "35" : mode === "bus" ? "25" : "5"} km/h)
+        </p>
         <p className="text-xs opacity-90">{result.recommendation}</p>
         {result.verdict === "insufficient" && (
           <button

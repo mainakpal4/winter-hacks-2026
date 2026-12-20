@@ -271,27 +271,49 @@ export default function HomePage() {
     minute: "2-digit",
     hour12: true,
   });
+  const airTempC = risk.segments[0]?.temperature_2m ?? 14;
   const calibratedTemp = Number(
     (risk.factor_breakdown.effective_temp_c + COMFORT_OFFSET[comfort]).toFixed(1)
   );
+  const modeSpeedKmh = mode === "bike" ? 35 : mode === "bus" ? 25 : 5;
   const visVal = risk.segments[0]?.visibility_m ?? 5000;
   const visFormatted = visVal >= 1000 ? `${(visVal / 1000).toFixed(1)} km` : `${Math.round(visVal)} m`;
   const aqiFormatted = Math.round(risk.segments[0]?.us_aqi ?? 150);
+  const displayVerdict =
+    aqiFormatted > 150 && risk.band === "Low" ? "Low weather risk • High AQI" : risk.verdict;
+  const displayChips = Array.from(
+    new Set([
+      ...(aqiFormatted > 150 ? ["Wear N95 mask (High AQI)"] : []),
+      ...brief.action_chips.filter((c) => !(visVal >= 1500 && c.toLowerCase().includes("fog light"))),
+    ])
+  ).slice(0, 3);
+  const outfitStatusLabel = outfitSummary
+    ? outfitSummary.verdict === "insufficient"
+      ? "UNDER-DRESSED"
+      : "PROTECTED"
+    : "NOT CHECKED";
   const outfitLine = outfitSummary
-    ? `🧥 *Outfit:* ${outfitSummary.verdict.toUpperCase()} (${outfitSummary.warmth_score}/${outfitSummary.required_score}) — ${outfitSummary.recommendation}`
+    ? `🧥 *Outfit Status:* ${outfitStatusLabel} (${outfitSummary.warmth_score}/${outfitSummary.required_score}) — ${outfitSummary.recommendation}`
     : "";
   const whatsappText = encodeURIComponent(
-    `*SardiGo — Commute-Aware Outfit Intelligence*\n` +
+    `*SardiGo — Pre-Ride Safety Dispatch*\n` +
       `📍 *Route:* ${originText} → ${destText} (${risk.mode})\n` +
       `🕒 *Departure:* ${depFormatted}\n` +
-      `🚦 *Risk:* ${risk.verdict} (${Math.round(risk.overall_score)}/100 • ${risk.band})\n` +
-      `🌡️ *Conditions:* Feels like ${calibratedTemp}°C • Vis ${visFormatted} • US AQI ${aqiFormatted}\n` +
+      `🌡️ *Temp:* Air ${airTempC.toFixed(1)}°C → Feels like ~${Math.round(calibratedTemp)}°C (${modeSpeedKmh} km/h)\n` +
+      `⚠️ *Alerts:* Vis ${visFormatted} • US AQI ${aqiFormatted}\n` +
+      `🚦 *Verdict:* ${displayVerdict} (${Math.round(risk.overall_score)}/100 • ${risk.band})\n` +
       (outfitLine ? `${outfitLine}\n` : "") +
-      `💡 *Brief:* ${brief.summary}\n` +
       `🗺️ *Directions:* ${mapsUrl}\n` +
-      `🔗 *Check yours:* https://winter-hacks-2026.amplify.app\n` +
       `_${brief.disclaimer}_`
   );
+  const gcalStart = new Date(risk.best_departure.departure_time);
+  const gcalEnd = new Date(gcalStart.getTime() + 30 * 60000);
+  const gcalFmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").split(".")[0] + "Z";
+  const gcalUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(
+    `SardiGo Shift & Pack: ${originText} → ${destText}`
+  )}&dates=${gcalFmt(gcalStart)}/${gcalFmt(gcalEnd)}&details=${encodeURIComponent(
+    `${displayVerdict} (${Math.round(risk.overall_score)}/100). Feels like ~${Math.round(calibratedTemp)}°C. ${displayChips.join(", ")}.`
+  )}`;
 
   const t = UI_TEXT[lang];
 
@@ -492,6 +514,7 @@ export default function HomePage() {
             <OutfitCheckCard
               apiUrl={API_URL}
               isDemoMode={isDemoMode}
+              airTempC={airTempC}
               apparentTempC={calibratedTemp}
               mode={mode}
               departureTime={risk.departure_time}
@@ -515,9 +538,10 @@ export default function HomePage() {
               <div className="flex items-center justify-between">
                 <div>
                   <p className="text-xs uppercase tracking-wider opacity-75">{risk.route_name}</p>
-                  <h2 className="text-xl font-bold mt-0.5">{risk.verdict}</h2>
-                  <p className="text-xs opacity-80 mt-0.5">
-                    Feels like {calibratedTemp}°C ({risk.mode}) • {depFormatted}
+                  <h2 className="text-xl font-bold mt-0.5">{displayVerdict}</h2>
+                  <p className="text-xs opacity-85 mt-0.5">
+                    Air temp {airTempC.toFixed(1)}°C → feels like ~{Math.round(calibratedTemp)}°C on{" "}
+                    {risk.mode} at {modeSpeedKmh} km/h
                   </p>
                 </div>
                 <div className={`rounded-2xl px-3.5 py-2 text-center ${BADGE_STYLES[risk.color]}`}>
@@ -539,7 +563,7 @@ export default function HomePage() {
               </div>
               <p className="text-sm leading-relaxed text-slate-700">{brief.summary}</p>
               <div className="flex flex-wrap gap-2">
-                {brief.action_chips.slice(0, 3).map((chip, i) => (
+                {displayChips.map((chip, i) => (
                   <span
                     key={i}
                     className="rounded-full bg-blue-50 border border-blue-200 px-3 py-1 text-xs font-medium text-blue-700"
@@ -581,9 +605,21 @@ export default function HomePage() {
                   className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-xs font-semibold text-white"
                 >
                   <Share2 className="h-3.5 w-3.5" />
-                  WhatsApp
+                  Safety Dispatch
+                </a>
+                <a
+                  href={gcalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 px-3 py-2 text-xs font-semibold text-white"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5" />
+                  Google Calendar: Shift &amp; Pack
                 </a>
               </div>
+              <p className="text-[11px] font-medium text-blue-700 bg-blue-50 rounded-lg px-2.5 py-1.5">
+                Ping me when I leave: Send this card + set your departure alarm before locking your phone.
+              </p>
               <p className="text-[11px] text-slate-500">{brief.disclaimer}</p>
             </section>
 
