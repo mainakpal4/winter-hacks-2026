@@ -300,17 +300,18 @@ export default function HomePage() {
       : "PROTECTED"
     : "NOT CHECKED";
   const outfitLine = outfitSummary
-    ? `🧥 *Outfit Status:* ${outfitStatusLabel} (${outfitSummary.warmth_score}/${outfitSummary.required_score}) — ${outfitSummary.recommendation}`
+    ? `- *Outfit:* ${outfitStatusLabel} (${outfitSummary.warmth_score}/${outfitSummary.required_score}) — ${outfitSummary.recommendation}`
     : "";
   const whatsappText = encodeURIComponent(
-    `*SardiGo — Pre-Ride Safety Dispatch*\n` +
-      `📍 *Route:* ${originText} → ${destText} (${risk.mode})\n` +
-      `🕒 *Departure:* ${depFormatted}\n` +
-      `🌡️ *Temp:* Air ${airTempC.toFixed(1)}°C → Feels like ~${Math.round(calibratedTemp)}°C (${modeSpeedKmh} km/h)\n` +
-      `⚠️ *Alerts:* Vis ${visFormatted} • US AQI ${aqiFormatted}\n` +
-      `🚦 *Verdict:* ${displayVerdict} (${Math.round(risk.overall_score)}/100 • ${risk.band})\n` +
+    `*SardiGo — Commute-Aware Outfit Intelligence*\n` +
+      `- *Route:* ${originText} -> ${destText} (${risk.mode})\n` +
+      `- *Departure:* ${depFormatted}\n` +
+      `- *Risk:* ${displayVerdict} (${Math.round(risk.overall_score)}/100 • ${risk.band})\n` +
+      `- *Conditions:* Air ${airTempC.toFixed(1)}°C -> Feels like ~${Math.round(calibratedTemp)}°C • Vis ${visFormatted} • US AQI ${aqiFormatted}\n` +
       (outfitLine ? `${outfitLine}\n` : "") +
-      `🗺️ *Directions:* ${mapsUrl}\n` +
+      `- *Brief:* ${brief.summary}\n` +
+      `- *Directions:* ${mapsUrl}\n` +
+      `- *Check yours:* https://winter-hacks-2026.amplify.app\n` +
       `_${brief.disclaimer}_`
   );
   const gcalStart = new Date(risk.best_departure.departure_time);
