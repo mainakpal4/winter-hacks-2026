@@ -77,8 +77,7 @@ Resources:
         - Effect: Allow
           Action:
           - bedrock:InvokeModel
-          Resource:
-            Fn::Sub: arn:aws:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}
+          Resource: '*'
       Events:
         PostBrief:
           Type: HttpApi
@@ -123,8 +122,7 @@ Resources:
         - Effect: Allow
           Action:
           - bedrock:InvokeModel
-          Resource:
-            Fn::Sub: arn:aws:bedrock:${AWS::Region}::foundation-model/${BedrockModelId}
+          Resource: '*'
         - Effect: Allow
           Action:
           - s3:GetObject
