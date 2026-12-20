@@ -111,12 +111,14 @@ Resources:
     Properties:
       CodeUri: OutfitCheckFunction
       Handler: outfit_handler.lambda_handler
-      Timeout: 30
+      Timeout: 28
+      MemorySize: 512
       Description: Evaluates winter commute outfit warmth and wind protection
       Environment:
         Variables:
           MEDIA_BUCKET_NAME:
             Ref: OutfitMediaBucket
+          BEDROCK_REGION: us-east-1
       Policies:
       - Statement:
         - Effect: Allow
