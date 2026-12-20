@@ -4,6 +4,10 @@
 
 **Live App:** https://winter-hacks-2026.amplify.app
 
+| 1. Route & Travel Options | 2. Multimodal Outfit Check | 3. Map, Briefing & Dispatch |
+| :---: | :---: | :---: |
+| <img src="docs/route.png" width="240" alt="Route & Travel Options" /> | <img src="docs/outfit.png" width="240" alt="Multimodal Outfit Check" /> | <img src="docs/results.jpg" width="240" alt="Map, Briefing & Dispatch" /> |
+
 ---
 
 ## Architecture
