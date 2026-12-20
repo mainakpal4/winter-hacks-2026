@@ -66,21 +66,17 @@ def _extract_from_bedrock_vision(
         content_blocks: List[Dict[str, Any]] = []
         for b64 in media_base64[:3]:
             raw_bytes = base64.b64decode(b64)
-            if input_type == "video":
-                content_blocks.append(
-                    {"video": {"format": "mp4", "source": {"bytes": raw_bytes}}}
-                )
-            else:
-                content_blocks.append(
-                    {"image": {"format": "jpeg", "source": {"bytes": raw_bytes}}}
-                )
+            content_blocks.append(
+                {"image": {"format": "jpeg", "source": {"bytes": raw_bytes}}}
+            )
 
+        allowed_ids = ", ".join(GARMENT_WARMTH.keys())
         content_blocks.append(
             {
                 "text": (
-                    "Identify visible winter garments from this list: "
-                    f"{', '.join(GARMENT_WARMTH.keys())}. "
-                    'Return ONLY strict JSON: {"detected_garments": [], "exposed_zones": [], "windproof_estimate": "low"|"medium"|"high"}.'
+                    f"You are a strict garment classifier. ONLY select IDs from this exact enum list: [{allowed_ids}]. "
+                    "Do NOT invent any other garment names. "
+                    'Return ONLY valid JSON with no markdown: {"detected_garments": [], "exposed_zones": [], "windproof_estimate": "low"|"medium"|"high"}.'
                 )
             }
         )
@@ -88,9 +84,11 @@ def _extract_from_bedrock_vision(
         resp = client.converse(
             modelId=model_id,
             messages=[{"role": "user", "content": content_blocks}],
-            inferenceConfig={"maxTokens": 250, "temperature": 0.1},
+            inferenceConfig={"maxTokens": 250, "temperature": 0.0},
         )
-        text = resp["output"]["message"]["content"][0]["text"]
+        text = resp["output"]["message"]["content"][0]["text"].strip()
+        if text.startswith("```"):
+            text = text.strip("`").removeprefix("json").strip()
         parsed = json.loads(text)
         return VisionExtraction(**parsed)
     except Exception:

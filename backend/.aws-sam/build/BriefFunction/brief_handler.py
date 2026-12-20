@@ -60,27 +60,51 @@ def _build_prompt(req: BriefRequest) -> str:
 
 
 def _fallback_brief(req: BriefRequest) -> BriefResponse:
+    score_int = round(req.overall_score)
+    temp_str = f"{round(req.temperature_2m, 1)}°C"
+    vis_str = (
+        f"{round(req.visibility_m / 1000, 1)} km"
+        if req.visibility_m >= 1000
+        else f"{round(req.visibility_m)} m"
+    )
+    aqi_int = round(req.us_aqi)
+    fog_or_aqi_chip_en = (
+        "Use low-beam fog lights"
+        if req.visibility_m < 1500
+        else ("Wear an N95 mask" if req.us_aqi > 150 else "Carry sunglasses")
+    )
+    fog_or_aqi_chip_hi = (
+        "फॉग लाइट चालू रखें"
+        if req.visibility_m < 1500
+        else ("N95 मास्क पहनें" if req.us_aqi > 150 else "धूप का चश्मा रखें")
+    )
+    fog_or_aqi_chip_bn = (
+        "ফগ লাইট চালু রাখুন"
+        if req.visibility_m < 1500
+        else ("N95 মাস্ক পরুন" if req.us_aqi > 150 else "সানগ্লাস সাথে রাখুন")
+    )
+
     if req.lang == "hi":
         summary = (
-            f"{req.route_name} पर {req.mode} से यात्रा का जोखिम स्कोर {req.overall_score}/100 ({req.band}) है। "
-            f"तापमान {req.temperature_2m}°C, दृश्यता {req.visibility_m} मीटर और AQI {req.us_aqi} है। "
+            f"{req.route_name} पर {req.mode} से यात्रा का जोखिम स्कोर {score_int}/100 ({req.band}) है। "
+            f"तापमान {temp_str}, दृश्यता {vis_str} और AQI {aqi_int} है। "
             f"बेहतर सुरक्षा के लिए {req.best_departure_time} बजे निकलने पर विचार करें।"
         )
-        chips = ["विंडचीटर और दस्ताने पहनें", "फॉग लाइट चालू रखें", f"{req.best_departure_time} पर निकलें"]
+        chips = ["विंडचीटर और दस्ताने पहनें", fog_or_aqi_chip_hi, f"{req.best_departure_time} पर निकलें"]
     elif req.lang == "bn":
         summary = (
-            f"{req.route_name} রুটে {req.mode} যাত্রার ঝুঁকি স্কোর {req.overall_score}/100 ({req.band})। "
-            f"তাপমাত্রা {req.temperature_2m}°C, দৃশ্যমানতা {req.visibility_m} মিটার এবং AQI {req.us_aqi}। "
+            f"{req.route_name} রুটে {req.mode} যাত্রার ঝুঁকি স্কোর {score_int}/100 ({req.band})। "
+            f"তাপমাত্রা {temp_str}, দৃশ্যমানতা {vis_str} এবং AQI {aqi_int}। "
             f"নিরাপদ যাত্রার জন্য {req.best_departure_time} সময়ে বেরোনোর কথা ভাবুন।"
         )
-        chips = ["উইন্ডচিটার ও গ্লাভস পরুন", "ফগ লাইট চালু রাখুন", f"{req.best_departure_time}-এ বেরোন"]
+        chips = ["উইন্ডচিটার ও গ্লাভস পরুন", fog_or_aqi_chip_bn, f"{req.best_departure_time}-এ বেরোন"]
     else:
         summary = (
-            f"Your {req.mode} commute on {req.route_name} has a risk score of {req.overall_score}/100 ({req.band}). "
-            f"Current conditions show {req.temperature_2m}°C, {req.visibility_m} m visibility, and US AQI {req.us_aqi}. "
+            f"Your {req.mode} commute on {req.route_name} has a risk score of {score_int}/100 ({req.band}). "
+            f"Current conditions show {temp_str}, {vis_str} visibility, and US AQI {aqi_int}. "
             f"For a smoother ride, consider departing around {req.best_departure_time}."
         )
-        chips = ["Wear windproof layers", "Use low-beam fog lights", f"Leave at {req.best_departure_time}"]
+        chips = ["Wear windproof layers", fog_or_aqi_chip_en, f"Leave at {req.best_departure_time}"]
 
     return BriefResponse(
         lang=req.lang,
