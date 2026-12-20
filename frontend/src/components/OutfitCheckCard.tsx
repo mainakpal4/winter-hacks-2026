@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Camera, Mic, Plus, Shirt, Sparkles, Video, X } from "lucide-react";
 import { evaluateOutfitLocal } from "@/lib/demoData";
 import { UI_TEXT } from "@/lib/i18n";
@@ -129,6 +129,10 @@ export default function OutfitCheckCard({
   const [videoWarning, setVideoWarning] = useState<string | null>(null);
   const [previewFrames, setPreviewFrames] = useState<string[]>([]);
   const [visionStatus, setVisionStatus] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState<boolean>(false);
+  const [recordingLive, setRecordingLive] = useState<boolean>(false);
+  const liveVideoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
   const [transcript, setTranscript] = useState<string>("");
   const [listening, setListening] = useState<boolean>(false);
   const [garments, setGarments] = useState<string[]>(["cotton_hoodie"]);
@@ -203,6 +207,88 @@ export default function OutfitCheckCard({
     },
     [apiUrl, apparentTempC, departureTime, isDemoMode, language, mode, onOutfitChange]
   );
+
+  const stopLiveCamera = () => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setCameraOpen(false);
+    setRecordingLive(false);
+  };
+
+  const openLiveCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 896 }, height: { ideal: 896 } },
+        audio: false,
+      });
+      streamRef.current = stream;
+      setCameraOpen(true);
+      setTimeout(() => {
+        if (liveVideoRef.current) {
+          liveVideoRef.current.srcObject = stream;
+          liveVideoRef.current.play().catch(() => {});
+        }
+      }, 50);
+    } catch {
+      setVisionStatus("Camera permission denied — use file upload below");
+    }
+  };
+
+  const snapLivePhoto = async () => {
+    const video = liveVideoRef.current;
+    if (!video) return;
+    const canvas = document.createElement("canvas");
+    const maxDim = 896;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth || 640, video.videoHeight || 480));
+    canvas.width = Math.round((video.videoWidth || 640) * scale);
+    canvas.height = Math.round((video.videoHeight || 480) * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const b64 = canvas.toDataURL("image/jpeg", 0.78).split(",")[1] || "";
+    stopLiveCamera();
+    if (!b64) return;
+    setPreviewFrames([b64]);
+    await runOutfitCheck({
+      input_type: "photos",
+      media_base64: [b64],
+      confirmed_garments: garments,
+      confirmed_chips: chips,
+    });
+  };
+
+  const recordLive4sClip = async () => {
+    const video = liveVideoRef.current;
+    if (!video) return;
+    setRecordingLive(true);
+    const frames: string[] = [];
+    const captureFrame = () => {
+      const canvas = document.createElement("canvas");
+      const maxDim = 896;
+      const scale = Math.min(1, maxDim / Math.max(video.videoWidth || 640, video.videoHeight || 480));
+      canvas.width = Math.round((video.videoWidth || 640) * scale);
+      canvas.height = Math.round((video.videoHeight || 480) * scale);
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const b64 = canvas.toDataURL("image/jpeg", 0.78).split(",")[1];
+        if (b64) frames.push(b64);
+      }
+    };
+    captureFrame();
+    setTimeout(captureFrame, 1500);
+    setTimeout(async () => {
+      captureFrame();
+      stopLiveCamera();
+      setPreviewFrames(frames);
+      await runOutfitCheck({
+        input_type: "photos",
+        media_base64: frames,
+        confirmed_garments: garments,
+        confirmed_chips: chips,
+      });
+    }, 3000);
+  };
 
   const handleVideoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -394,6 +480,51 @@ export default function OutfitCheckCard({
           </button>
         ))}
       </div>
+
+      {/* In-App Live Camera Capture */}
+      {(tab === "photos" || tab === "video") && (
+        <div className="space-y-2">
+          {!cameraOpen ? (
+            <button
+              type="button"
+              onClick={openLiveCamera}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 py-2.5 text-xs font-semibold text-white shadow-sm"
+            >
+              <Camera className="h-4 w-4" />
+              Open Live Camera (Snap Photo or 3s Clip)
+            </button>
+          ) : (
+            <div className="rounded-xl border border-blue-200 bg-slate-950 p-2 space-y-2">
+              <video ref={liveVideoRef} playsInline muted className="w-full max-h-52 rounded-lg object-cover" />
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={snapLivePhoto}
+                  disabled={recordingLive}
+                  className="rounded-lg bg-blue-600 hover:bg-blue-700 py-2 text-xs font-semibold text-white"
+                >
+                  Snap Photo
+                </button>
+                <button
+                  type="button"
+                  onClick={recordLive4sClip}
+                  disabled={recordingLive}
+                  className="rounded-lg bg-emerald-600 hover:bg-emerald-700 py-2 text-xs font-semibold text-white"
+                >
+                  {recordingLive ? "Recording..." : "3s Live Clip"}
+                </button>
+                <button
+                  type="button"
+                  onClick={stopLiveCamera}
+                  className="rounded-lg bg-slate-700 hover:bg-slate-600 py-2 text-xs font-semibold text-white"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Tab Content */}
       {tab === "video" && (
