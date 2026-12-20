@@ -1,4 +1,4 @@
-const SHELL_CACHE = "sardigo-shell-v2";
+const SHELL_CACHE = "sardigo-shell-v3";
 const BRIEF_CACHE = "sardigo-brief-v1";
 const LAST_BRIEF_KEY = "/__last_brief__";
 
@@ -10,7 +10,15 @@ self.addEventListener("install", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((k) => k.startsWith("sardigo-shell-") && k !== SHELL_CACHE)
+          .map((k) => caches.delete(k))
+      )
+    ).then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener("fetch", (event) => {
@@ -40,9 +48,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Network-first for same-origin GET requests so updates always appear immediately
   if (event.request.method === "GET" && url.origin === self.location.origin) {
     event.respondWith(
-      caches.match(event.request).then((cached) => cached || fetch(event.request))
+      fetch(event.request)
+        .then((response) => {
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(SHELL_CACHE).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request))
     );
   }
 });
