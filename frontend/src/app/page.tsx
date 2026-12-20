@@ -271,6 +271,9 @@ export default function HomePage() {
     minute: "2-digit",
     hour12: true,
   });
+  const calibratedTemp = Number(
+    (risk.factor_breakdown.effective_temp_c + COMFORT_OFFSET[comfort]).toFixed(1)
+  );
   const visVal = risk.segments[0]?.visibility_m ?? 5000;
   const visFormatted = visVal >= 1000 ? `${(visVal / 1000).toFixed(1)} km` : `${Math.round(visVal)} m`;
   const aqiFormatted = Math.round(risk.segments[0]?.us_aqi ?? 150);
@@ -291,9 +294,6 @@ export default function HomePage() {
   );
 
   const t = UI_TEXT[lang];
-  const calibratedTemp = Number(
-    (risk.factor_breakdown.effective_temp_c + COMFORT_OFFSET[comfort]).toFixed(1)
-  );
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-24">
