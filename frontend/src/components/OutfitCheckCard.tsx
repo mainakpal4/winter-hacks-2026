@@ -46,7 +46,7 @@ async function compressImageToBase64(file: File): Promise<string> {
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
-      const maxDim = 640;
+      const maxDim = 896;
       const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
       const canvas = document.createElement("canvas");
       canvas.width = Math.round(img.width * scale);
@@ -58,7 +58,7 @@ async function compressImageToBase64(file: File): Promise<string> {
         return;
       }
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
       URL.revokeObjectURL(url);
       resolve(dataUrl.split(",")[1] || "");
     };
@@ -70,15 +70,46 @@ async function compressImageToBase64(file: File): Promise<string> {
   });
 }
 
-async function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const res = typeof reader.result === "string" ? reader.result : "";
-      resolve(res.split(",")[1] || "");
+async function extractVideoKeyframes(file: File): Promise<string[]> {
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    video.muted = true;
+    video.playsInline = true;
+    video.src = url;
+
+    video.onloadedmetadata = async () => {
+      const dur = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 4.0;
+      const times = [0.5, 2.0, 3.5].map((t) => Math.min(t, Math.max(0.1, dur - 0.1)));
+      const frames: string[] = [];
+      const canvas = document.createElement("canvas");
+      const maxDim = 896;
+      const scale = Math.min(1, maxDim / Math.max(video.videoWidth || 640, video.videoHeight || 480));
+      canvas.width = Math.round((video.videoWidth || 640) * scale);
+      canvas.height = Math.round((video.videoHeight || 480) * scale);
+      const ctx = canvas.getContext("2d");
+
+      for (const t of times) {
+        await new Promise<void>((res) => {
+          video.onseeked = () => {
+            if (ctx) {
+              ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+              const b64 = canvas.toDataURL("image/jpeg", 0.78).split(",")[1];
+              if (b64) frames.push(b64);
+            }
+            res();
+          };
+          video.currentTime = t;
+        });
+      }
+      URL.revokeObjectURL(url);
+      resolve(frames);
     };
-    reader.onerror = () => reject(new Error("File read failed"));
-    reader.readAsDataURL(file);
+
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve([]);
+    };
   });
 }
 
@@ -94,6 +125,8 @@ export default function OutfitCheckCard({
   const [tab, setTab] = useState<InputTab>("photos");
   const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [videoWarning, setVideoWarning] = useState<string | null>(null);
+  const [previewFrames, setPreviewFrames] = useState<string[]>([]);
+  const [visionStatus, setVisionStatus] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<string>("");
   const [listening, setListening] = useState<boolean>(false);
   const [garments, setGarments] = useState<string[]>(["cotton_hoodie"]);
@@ -145,6 +178,13 @@ export default function OutfitCheckCard({
         if (data.detected_garments.length > 0) {
           setGarments(data.detected_garments);
         }
+        if (payload.media_base64 && payload.media_base64.length > 0) {
+          setVisionStatus(
+            data.used_fallback
+              ? "Fallback mode — please tap items below"
+              : `Analyzed ${payload.media_base64.length} frame(s) via Bedrock Nova Lite`
+          );
+        }
       } catch {
         const fallbackRes = evaluateOutfitLocal(
           payload.confirmed_garments,
@@ -166,15 +206,16 @@ export default function OutfitCheckCard({
     const file = e.target.files?.[0];
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) {
-      setVideoWarning("Video is over 20 MB — trim to 3–5s for faster upload.");
+      setVideoWarning("Video is over 20 MB — extracting 3 keyframes locally.");
     } else {
       setVideoWarning(null);
     }
     setVideoPreviewUrl(URL.createObjectURL(file));
-    const b64 = await fileToBase64(file);
+    const frames = await extractVideoKeyframes(file);
+    setPreviewFrames(frames);
     await runOutfitCheck({
-      input_type: "video",
-      media_base64: [b64],
+      input_type: "photos",
+      media_base64: frames,
       confirmed_garments: garments,
       confirmed_chips: chips,
     });
@@ -184,6 +225,7 @@ export default function OutfitCheckCard({
     const files = Array.from(e.target.files || []).slice(0, 2);
     if (files.length === 0) return;
     const compressed = await Promise.all(files.map(compressImageToBase64));
+    setPreviewFrames(compressed);
     await runOutfitCheck({
       input_type: "photos",
       media_base64: compressed,
@@ -397,6 +439,27 @@ export default function OutfitCheckCard({
           >
             {t.analyzeVoice}
           </button>
+        </div>
+      )}
+
+      {/* Uploaded Photo / Extracted Frame Thumbnails + Vision Status */}
+      {previewFrames.length > 0 && (
+        <div className="space-y-1.5">
+          <div className="flex gap-2 overflow-x-auto">
+            {previewFrames.map((b64, i) => (
+              <img
+                key={i}
+                src={`data:image/jpeg;base64,${b64}`}
+                alt={`Outfit frame ${i + 1}`}
+                className="h-16 w-16 rounded-lg object-cover border border-slate-200 shrink-0"
+              />
+            ))}
+          </div>
+          {visionStatus && (
+            <span className="inline-block rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[10px] font-medium text-blue-700">
+              {visionStatus}
+            </span>
+          )}
         </div>
       )}
 

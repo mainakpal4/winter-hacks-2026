@@ -472,6 +472,9 @@ export default function HomePage() {
                 <div>
                   <p className="text-xs uppercase tracking-wider opacity-75">{risk.route_name}</p>
                   <h2 className="text-xl font-bold mt-0.5">{risk.verdict}</h2>
+                  <p className="text-xs opacity-80 mt-0.5">
+                    Feels like {calibratedTemp}°C ({risk.mode}) • {depFormatted}
+                  </p>
                 </div>
                 <div className={`rounded-2xl px-3.5 py-2 text-center ${BADGE_STYLES[risk.color]}`}>
                   <div className="text-2xl font-extrabold leading-none">
