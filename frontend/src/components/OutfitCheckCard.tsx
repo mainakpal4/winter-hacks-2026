@@ -189,7 +189,7 @@ export default function OutfitCheckCard({
         if (payload.media_base64 && payload.media_base64.length > 0) {
           setVisionStatus(
             data.used_fallback
-              ? `Couldn't analyze photo — tap what you're wearing${data.fallback_reason ? ` (${data.fallback_reason})` : ""}`
+              ? "Couldn't analyze photo — tap what you're wearing"
               : `Analyzed ${payload.media_base64.length} frame(s) via Bedrock Nova Lite`
           );
         }
